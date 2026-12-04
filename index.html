@@ -504,7 +504,7 @@ function nextQ() {
     G.p = G.st.p;
     $('#eq').textContent = G.st.text;
     $('#play').classList.toggle('building', G.st.build);
-    if (G.st.build) { G.eq = [null, null, null, null]; G.sel = 0; renderBuild(); }
+    if (G.st.build) { G.eq = [null, null, null, null]; G.sel = 0; G.pend = null; renderBuild(); }
     else { $('#answers').className = 'answers'; $('#answers').innerHTML = G.st.choices.map(v => `<button class="ans" data-v="${v}">${v}</button>`).join(''); }
   } else {
     G.p = makeProblem(G.level, G.p);
@@ -707,13 +707,21 @@ document.addEventListener('click', e => {
   if (ans) { answer(ans); return; }
   if (G.lock || !G.st || !G.st.build || G.level !== 3) return;
   const sl = e.target.closest('[data-slot]');
-  if (sl) { G.sel = +sl.dataset.slot; renderBuild(); return; }
-  if (e.target.closest('#opBtn')) { G.eq[3] = G.eq[3] === '+' ? '-' : '+'; sfx.tick && sfx.tick(); renderBuild(); return; }
+  if (sl) { G.sel = +sl.dataset.slot; G.pend = null; renderBuild(); return; }
+  if (e.target.closest('#opBtn')) { G.pend = null; G.eq[3] = G.eq[3] === '+' ? '-' : '+'; sfx.tick && sfx.tick(); renderBuild(); return; }
   const nb = e.target.closest('[data-num]');
   if (nb) {
-    G.eq[G.sel] = +nb.dataset.num;
-    const next = [0, 1, 2].find(i => G.eq[i] === null);
-    G.sel = next === undefined ? G.sel : next;
+    const n = +nb.dataset.num;
+    const advance = () => { const next = [0, 1, 2].find(i => G.eq[i] === null); if (next !== undefined) G.sel = next; };
+    if (G.pend !== null && G.pend !== undefined) {
+      /* typed "1" then "0": make it 10 in the same box */
+      if (n === 0) { G.eq[G.pend] = 10; G.pend = null; advance(); renderBuild(); return; }
+      G.pend = null; advance();
+      if (G.eq[G.sel] !== null && [0, 1, 2].every(i => G.eq[i] !== null)) { G.eq[G.sel] = n; renderBuild(); return; }
+    }
+    G.eq[G.sel] = n;
+    if (n === 1) G.pend = G.sel;   /* wait: the next tap might be 0 */
+    else advance();
     renderBuild(); return;
   }
   if (e.target.closest('#checkEq')) {
