@@ -272,7 +272,7 @@ const $ = s => document.querySelector(s);
 const KEY = 'ninjaMath.v1';
 const BELTS = [
   {n:'White', c:'#f4f4f4'}, {n:'Yellow', c:'#f6c915'}, {n:'Orange', c:'#f08a24'},
-  {n:'Green', c:'#2fa84f'}, {n:'Blue', c:'#2a6fdb'}, {n:'Brown', c:'#7a4a25'}, {n:'Black', c:'#15151a'}
+  {n:'Green', c:'#2fa84f'}, {n:'Blue', c:'#2a6fdb'}, {n:'Purple', c:'#7d3cc4'}, {n:'Brown', c:'#7a4a25'}, {n:'Black', c:'#15151a'}
 ];
 BELTS.forEach(b => { b.label = b.n + ' belt'; b.s = 0; });
 /* Stories keeps going after black: red stripes on the black belt, then the red belt */
@@ -289,6 +289,8 @@ const TEST_LEN = 10, PASS = 8, SPAR_SECS = 60;
 let save = {belt:{1:0, 2:0, 3:0}, best:{1:0, 2:0, 3:0}, mute:false};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.belt && s.best) save = Object.assign(save, s); } catch (e) {}
 for (const l of [1, 2, 3]) { save.belt[l] = save.belt[l] || 0; save.best[l] = save.best[l] || 0; }
+/* v2 added purple between blue (4) and brown: anyone already at brown or higher keeps the same belt */
+if (!save.v) { for (const l of [1, 2, 3]) if (save.belt[l] >= 5) save.belt[l]++; save.v = 2; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
 const fighter = kind => {
