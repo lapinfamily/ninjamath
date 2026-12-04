@@ -383,7 +383,8 @@ function makeStory(prev) {
   do {
     const type = pick(['combine', 'more', 'away', 'eat', 'part', 'compare']);
     const T = pick(THINGS), [A, B] = twoKids();
-    const s = rnd(3, 10), x = rnd(1, s - 1), y = s - x;            /* s = x + y, all parts at least 1 */
+    const minus = ['away', 'eat', 'part', 'compare'].includes(type), ten = minus && Math.random() < .45;  /* subtraction starts at 10 about 45% of the time */
+    const s = ten ? 10 : rnd(3, 10), x = rnd(1, s - 1), y = s - x;            /* s = x + y, all parts at least 1 */
     if (type === 'combine') st = {type, text: `${A[0]} has ${N(x, T)}. ${B[0]} has ${N(y, T)}. How many ${T} do they have altogether?`,
       nums: [x, y], ans: s, p: {a: x, b: y, op: '+'}, ops: ['+']};
     else if (type === 'more') st = {type, text: `${A[0]} has ${N(x, T)}. ${B[0]} gives ${A[1] === 'he' ? 'him' : 'her'} ${y} more. How many ${T} does ${A[0]} have now?`,
@@ -394,7 +395,7 @@ function makeStory(prev) {
       st = {type, text: `${A[0]} had ${s} ${food}. ${A[1] === 'he' ? 'He' : 'She'} ate ${y} of them. How many ${food} are left?`, nums: [s, y], ans: x, p: {a: s, b: y, op: '-'}, ops: ['-']}; }
     else if (type === 'part') st = {type, text: `${A[0]} has ${N(x, T)}. ${A[0]} and ${B[0]} have ${s} ${T} altogether. How many ${T} does ${B[0]} have?`,
       nums: [x, s], ans: y, p: {a: s, b: x, op: '-'}, ops: ['-', '+']};
-    else { if (x === y) continue; const big = Math.max(x, y) + rnd(0, 10 - Math.max(x, y)), small = Math.min(x, y);
+    else { if (x === y) continue; const big = ten ? 10 : Math.max(x, y) + rnd(0, 10 - Math.max(x, y)), small = Math.min(x, y);
       st = {type, text: `${A[0]} has ${N(big, T)}. ${B[0]} has ${N(small, T)}. How many more ${T} does ${A[0]} have than ${B[0]}?`,
         nums: [big, small], ans: big - small, p: {a: big, b: small, op: '-'}, ops: ['-', '+']}; }
   } while ((!st || (prev && prev.text === st.text)) && ++tries < 20);
