@@ -274,7 +274,15 @@ const BELTS = [
   {n:'White', c:'#f4f4f4'}, {n:'Yellow', c:'#f6c915'}, {n:'Orange', c:'#f08a24'},
   {n:'Green', c:'#2fa84f'}, {n:'Blue', c:'#2a6fdb'}, {n:'Brown', c:'#7a4a25'}, {n:'Black', c:'#15151a'}
 ];
-const TOP = BELTS.length - 1;
+BELTS.forEach(b => { b.label = b.n + ' belt'; b.s = 0; });
+/* Stories keeps going after black: red stripes on the black belt, then the red belt */
+const STORY_BELTS = BELTS.concat([
+  {n:'Black', label:'Black belt, 1 stripe', c:'#15151a', s:1}, {n:'Black', label:'Black belt, 2 stripes', c:'#15151a', s:2},
+  {n:'Black', label:'Black belt, 3 stripes', c:'#15151a', s:3}, {n:'Red', label:'Red belt', c:'#c8102e', s:0}
+]);
+const beltsFor = l => l === 3 ? STORY_BELTS : BELTS;
+const topFor = l => beltsFor(l).length - 1;
+const swatchBg = b => !b.s ? b.c : `linear-gradient(90deg,${b.c} 0 50%,${[0, 1, 2].slice(0, b.s).map(i => `#d62828 ${54 + i * 14}% ${62 + i * 14}%,${b.c} ${62 + i * 14}% ${68 + i * 14}%`).join(',')},${b.c} 0)`;
 const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}, 3:{label:'Stories', max:10}};
 const TEST_LEN = 10, PASS = 8, SPAR_SECS = 60;
 
@@ -285,7 +293,7 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); }
 
 const fighter = kind => {
   const foe = kind === 'foe';
-  const st = foe ? '--suit:#6a3fa0;--edge:#3b2160;--b:#15151a;--band:#f6c915' : '--b:var(--belt);--band:#d62828';
+  const st = foe ? '--suit:#6a3fa0;--edge:#3b2160;--b:#15151a;--band:#f6c915;--s1:0;--s2:0;--s3:0' : '--b:var(--belt);--band:#d62828';
   return `<svg class="fighter ${kind}" viewBox="0 0 120 140" style="${st}" aria-hidden="true">
   <ellipse cx="60" cy="132" rx="34" ry="6" fill="#00000026"/>
   <g${foe ? ' transform="translate(120 0) scale(-1 1)"' : ''}>
@@ -296,6 +304,7 @@ const fighter = kind => {
   <rect x="38" y="58" width="44" height="44" rx="12" style="fill:var(--suit);stroke:var(--edge);stroke-width:1.5"/>
   <rect x="37" y="86" width="46" height="8" rx="2" style="fill:var(--b)" stroke="#00000055"/>
   <path d="m57 92-7 15h6l4-12zm6 0 7 15h-6l-4-12z" style="fill:var(--b)" stroke="#00000055"/>
+  <rect x="68" y="86.5" width="2.6" height="7" fill="#e0262b" style="opacity:var(--s1,0)"/><rect x="72.5" y="86.5" width="2.6" height="7" fill="#e0262b" style="opacity:var(--s2,0)"/><rect x="77" y="86.5" width="2.6" height="7" fill="#e0262b" style="opacity:var(--s3,0)"/>
   <g class="arm"><path d="M80 64q15-10 20-26" fill="none" style="stroke:var(--suit)" stroke-width="11" stroke-linecap="round"/><circle cx="101" cy="34" r="6.5" fill="#f1c79b"/></g>
   <path d="M38 23q-15-3-24 6 11-1 22 3z" style="fill:var(--band)"/>
   <circle cx="60" cy="36" r="24" style="fill:var(--suit);stroke:var(--edge);stroke-width:1.5"/>
@@ -308,11 +317,12 @@ const fighter = kind => {
 };
 const POW_STAR = '<svg viewBox="0 0 104 84"><path d="M52 2l9 20 21-12-6 22 26 2-21 13 17 18-25-4-3 21-14-17-15 17-2-21-25 5 16-19L2 34l26-2-6-22 21 12z" fill="#ffd23f" stroke="#1b1b22" stroke-width="3" stroke-linejoin="round"/></svg>';
 
-const beltSVG = (c, cls) => `<svg class="${cls}" viewBox="0 0 200 92" aria-hidden="true">
+const beltSVG = (b, cls) => { const c = b.c; return `<svg class="${cls}" viewBox="0 0 200 92" aria-hidden="true">
   <rect x="4" y="20" width="192" height="22" rx="5" fill="${c}" stroke="#1b1b22" stroke-width="3"/>
+  ${[0, 1, 2].slice(0, b.s || 0).map(i => `<rect x="${146 + i * 14}" y="21.5" width="8" height="19" fill="#e0262b"/>`).join('')}
   <path d="M88 38 62 86h20l20-40zM112 38l26 48h-20l-20-40z" fill="${c}" stroke="#1b1b22" stroke-width="3" stroke-linejoin="round"/>
   <rect x="84" y="12" width="32" height="38" rx="7" fill="${c}" stroke="#1b1b22" stroke-width="3"/>
-</svg>`;
+</svg>`; };
 
 const SPEAKER = on => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/>${on ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="m17 9 5 6m0-6-5 6"/>'}</svg>`;
 
@@ -429,22 +439,26 @@ function show(id) {
   $('#homeBtn').hidden = id === 'home';
   window.scrollTo(0, 0);
 }
-function setBelt(idx) { document.documentElement.style.setProperty('--belt', BELTS[idx].c); }
+function setBelt(b, el = document.documentElement) {
+  el.style.setProperty(el === document.documentElement ? '--belt' : '--b', b.c);
+  [1, 2, 3].forEach(i => el.style.setProperty('--s' + i, (b.s || 0) >= i ? 1 : 0));
+}
 
 function renderMute() { $('#muteBtn').innerHTML = SPEAKER(!save.mute); }
 
 function renderHome() {
   G.run++;
   stopTimer();
-  setBelt(Math.max(save.belt[1], save.belt[2], save.belt[3]));
+  const best = [1, 2, 3].reduce((m, l) => save.belt[l] > save.belt[m] ? l : m, 1);
+  setBelt(beltsFor(best)[save.belt[best]]);
   $('#chip').textContent = '';
   $('#heroNinja').innerHTML = `<div class="duo">${fighter('hero')}${fighter('foe')}</div>`;
   $('#levels').innerHTML = [1, 2, 3].map(l => {
-    const b = BELTS[save.belt[l]];
+    const b = beltsFor(l)[save.belt[l]];
     return `<div class="lvl">
       <h2>${LEVELS[l].label}</h2>
-      ${beltSVG(b.c, 'beltpic')}
-      <div class="bname">${b.n} belt</div>
+      ${beltSVG(b, 'beltpic')}
+      <div class="bname">${b.label}</div>
       <button class="btn red" data-go="belt" data-l="${l}">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Belt test</button>
       <button class="btn" data-go="spar" data-l="${l}">
@@ -460,11 +474,11 @@ function start(mode, level) {
   G.run++;
   Object.assign(G, {mode, level, i: 0, score: 0, results: [], p: null, st: null, lock: false});
   const beltIdx = save.belt[level];
-  setBelt(beltIdx);
+  setBelt(beltsFor(level)[beltIdx]);
   const ar = $('#arena'); ar.querySelectorAll('.fighter').forEach(f => f.remove()); ar.insertAdjacentHTML('beforeend', fighter('hero') + fighter('foe'));
   if (mode === 'belt') {
-    const target = BELTS[Math.min(beltIdx + 1, TOP)];
-    $('#chip').innerHTML = `${LEVELS[level].label} <span class="swatch" style="background:${target.c}"></span>`;
+    const target = beltsFor(level)[Math.min(beltIdx + 1, topFor(level))];
+    $('#chip').innerHTML = `${LEVELS[level].label} <span class="swatch" style="background:${swatchBg(target)}"></span>`;
   } else {
     $('#chip').innerHTML = `${LEVELS[level].label} sparring`;
     G.left = SPAR_SECS * 10;
@@ -640,7 +654,7 @@ function finale(run) {
     pow.classList.remove('left', 'go'); pow.classList.add('big'); void pow.offsetWidth; pow.classList.add('go');
   });
   if (!pass) { later(1900, () => { $('#pow').classList.remove('big'); finishBelt(); }); return; }
-  const color = BELTS[Math.min(save.belt[l] + 1, TOP)].c;
+  const nextBelt = beltsFor(l)[Math.min(save.belt[l] + 1, topFor(l))], color = nextBelt.c;
   later(1150, () => { $('#pow').classList.remove('big'); sfx.fanfare(); anim(hero, 'champ'); });
   later(1450, () => {
     const sparks = [[-50,-40],[50,-44],[-62,10],[62,6],[-30,-70],[34,-72],[0,-86]]
@@ -648,7 +662,7 @@ function finale(run) {
     hero.insertAdjacentHTML('beforeend',
       `<ellipse class="wrapring" cx="60" cy="90" rx="31" ry="9" fill="none" stroke="${color}" stroke-width="7" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" style="filter:drop-shadow(0 0 1.5px #1b1b22)"/>${sparks}`);
   });
-  later(2050, () => { hero.style.setProperty('--b', color); });
+  later(2050, () => { setBelt(nextBelt, hero); });
   later(2800, () => anim(hero, 'cheer'));
   later(4100, finishBelt);
 }
@@ -656,20 +670,21 @@ function finale(run) {
 function finishBelt() {
   const l = G.level, pass = G.score >= PASS, was = save.belt[l];
   let title, win = false;
-  if (pass && was < TOP) { save.belt[l]++; persist(); win = true; title = `${BELTS[save.belt[l]].n} belt!`; }
-  else if (pass) { win = true; title = 'Black belt master!'; }
+  const BL = beltsFor(l), TOPL = topFor(l);
+  if (pass && was < TOPL) { save.belt[l]++; persist(); win = true; title = `${BL[save.belt[l]].label}!`; }
+  else if (pass) { win = true; title = `${BL[TOPL].n} belt master!`; }
   else title = 'So close! Try again';
-  const now = BELTS[save.belt[l]];
-  setBelt(save.belt[l]);
+  const now = BL[save.belt[l]];
+  setBelt(now);
   const stars = G.results.map(ok => `<span class="pip ${ok ? 'ok' : 'miss'}"></span>`).join('');
   const done = $('#done');
   done.className = 'done' + (win ? ' win' : '');
-  done.innerHTML = `${beltSVG(win ? now.c : BELTS[Math.min(was + 1, TOP)].c, 'beltbig')}
+  done.innerHTML = `${beltSVG(win ? now : BL[Math.min(was + 1, TOPL)], 'beltbig')}
     <h2>${title}</h2>
     <div class="big">${G.score} / ${TEST_LEN}</div>
     <div class="stars">${stars}</div>
     <div class="row">
-      <button class="btn red" data-go="belt" data-l="${l}">${win && save.belt[l] < TOP ? 'Next belt' : 'Again'}</button>
+      <button class="btn red" data-go="belt" data-l="${l}">${win && save.belt[l] < TOPL ? 'Next belt' : 'Again'}</button>
       <button class="btn" data-go="home">Home</button>
     </div>`;
   $('#chip').textContent = '';
