@@ -194,6 +194,44 @@ header{height:48px}.icon{width:44px;height:44px}.chip{font-size:17px}
 .hintbtn{grid-area:hb;margin-top:8px;min-height:44px}
 .hint{flex-direction:row;gap:12px;--c:19px}.bond{width:150px}
 }
+
+/* story problems */
+.board.story{height:auto;min-height:104px;padding:12px 16px}
+.board.story .eq{white-space:normal;font-size:clamp(18px,5vw,22px);line-height:1.3;text-align:center;text-shadow:0 2px 0 #3a1f0b;letter-spacing:0;text-wrap:balance}
+.storymode .arena{min-height:150px}
+.storymode .arena .fighter{width:90px;height:105px}
+.building .arena{min-height:120px;gap:30px}
+.building .arena .fighter{width:72px;height:84px}
+.building .pow{transform:scale(.8)}
+.answers.build{display:flex;flex-direction:column;align-items:center;gap:8px}
+.eqrow{display:flex;align-items:center;gap:8px;justify-content:center}
+.eqrow.good .slot{background:var(--good);color:#fff}
+.eqrow.bad{animation:shake .35s}
+.slot,.opbtn{width:64px;height:64px;border-radius:14px;border:3px solid var(--line);background:var(--card);font-weight:800;font-size:36px;box-shadow:0 4px 0 var(--line);padding:0;line-height:1}
+.slot.sel{outline:4px solid var(--red);outline-offset:2px}
+.opbtn{border-radius:50%;background:light-dark(#fff3c4,#3a3420)}
+.eqs{font-weight:800;font-size:36px}
+.pad{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;width:100%}
+.num{min-height:50px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:24px;box-shadow:0 3px 0 var(--line);padding:0}
+.num:active,.slot:active,.opbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+.num.go{background:var(--red);color:#fff;font-size:17px}
+.answers.build .msg{min-height:22px;font-weight:800;color:var(--red);font-size:16px;text-align:center}
+.lvl:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto);grid-auto-flow:column;column-gap:12px;align-items:center}
+.lvl:nth-child(3) .beltpic{height:34px}
+@media (min-width:700px){
+.board.story{min-height:150px;width:min(100%,720px)}.board.story .eq{font-size:30px}
+.storymode .arena{min-height:220px}.storymode .arena .fighter{width:140px;height:163px}
+.building .arena{min-height:180px}.building .arena .fighter{width:110px;height:128px}
+.slot,.opbtn{width:96px;height:96px;font-size:54px}.eqs{font-size:54px}.num{min-height:72px;font-size:34px}.num.go{font-size:24px}
+.answers.build .msg{font-size:22px}
+.levels{grid-template-columns:repeat(3,minmax(0,1fr))}.lvl:nth-child(3){grid-column:auto;display:flex}.lvl:nth-child(3) .beltpic{height:62px}
+}
+@media (orientation:landscape) and (max-height:520px){
+.board.story{min-height:0;padding:6px 10px}.board.story .eq{font-size:15px}
+.storymode .arena,.building .arena{min-height:110px}.storymode .arena .fighter,.building .arena .fighter{width:62px;height:72px}
+.slot,.opbtn{width:46px;height:46px;font-size:26px}.eqs{font-size:26px}.num{min-height:36px;font-size:18px}.num.go{font-size:13px}
+.levels{grid-template-columns:repeat(3,minmax(0,1fr))}.lvl:nth-child(3){grid-column:auto;display:flex}.lvl:nth-child(3) .beltpic{height:38px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:360px){.ans{font-size:36px;min-height:70px}.lvl h2{font-size:28px}}
 </style>
@@ -237,11 +275,12 @@ const BELTS = [
   {n:'Green', c:'#2fa84f'}, {n:'Blue', c:'#2a6fdb'}, {n:'Brown', c:'#7a4a25'}, {n:'Black', c:'#15151a'}
 ];
 const TOP = BELTS.length - 1;
-const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}};
+const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}, 3:{label:'Stories', max:10}};
 const TEST_LEN = 10, PASS = 8, SPAR_SECS = 60;
 
-let save = {belt:{1:0, 2:0}, best:{1:0, 2:0}, mute:false};
+let save = {belt:{1:0, 2:0, 3:0}, best:{1:0, 2:0, 3:0}, mute:false};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.belt && s.best) save = Object.assign(save, s); } catch (e) {}
+for (const l of [1, 2, 3]) { save.belt[l] = save.belt[l] || 0; save.best[l] = save.best[l] || 0; }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
 
 const fighter = kind => {
@@ -298,6 +337,7 @@ const sfx = {
 
 /* problems */
 const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = a => a[rnd(0, a.length - 1)];
 const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = rnd(0, i); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
 
 function makeProblem(level, prev) {
@@ -328,6 +368,58 @@ function makeChoices(p, max) {
   return shuffle([...set]);
 }
 
+
+/* ---------- Level 3: story problems (numbers within 10) ---------- */
+const KIDS = [['Sam','he'],['Mia','she'],['Ali','he'],['Leah','she'],['Ben','he'],['Noa','she'],['Eli','he'],['Ruth','she'],['Dan','he'],['Tova','she'],['Max','he'],['Ava','she']];
+const THINGS = ['marbles','apples','stickers','cookies','toy cars','shells','crayons','blocks','stars','balloons','grapes','books'];
+const AWAY = [['birds','on a tree','fly away'],['frogs','on a log','hop away'],['ducks','in a pond','swim away'],['bees','on a flower','buzz away'],['fish','in a tank','swim away'],['bunnies','in a field','hop away']];
+const ONE = {marbles:'marble',apples:'apple',stickers:'sticker',cookies:'cookie','toy cars':'toy car',shells:'shell',crayons:'crayon',blocks:'block',stars:'star',balloons:'balloon',grapes:'grape',books:'book',
+  birds:'bird',frogs:'frog',ducks:'duck',bees:'bee',fish:'fish',bunnies:'bunny',crackers:'cracker',cherries:'cherry'};
+const N = (n, things) => `${n} ${n === 1 ? ONE[things] : things}`;
+const ONE_VERB = {'fly away':'flies away','hop away':'hops away','swim away':'swims away','buzz away':'buzzes away'};
+function twoKids() { const a = pick(KIDS); let b; do { b = pick(KIDS); } while (b === a); return [a, b]; }
+function makeStory(prev) {
+  let st, tries = 0;
+  do {
+    const type = pick(['combine', 'more', 'away', 'eat', 'part', 'compare']);
+    const T = pick(THINGS), [A, B] = twoKids();
+    const s = rnd(3, 10), x = rnd(1, s - 1), y = s - x;            /* s = x + y, all parts at least 1 */
+    if (type === 'combine') st = {type, text: `${A[0]} has ${N(x, T)}. ${B[0]} has ${N(y, T)}. How many ${T} do they have altogether?`,
+      nums: [x, y], ans: s, p: {a: x, b: y, op: '+'}, ops: ['+']};
+    else if (type === 'more') st = {type, text: `${A[0]} has ${N(x, T)}. ${B[0]} gives ${A[1] === 'he' ? 'him' : 'her'} ${y} more. How many ${T} does ${A[0]} have now?`,
+      nums: [x, y], ans: s, p: {a: x, b: y, op: '+'}, ops: ['+']};
+    else if (type === 'away') { const [W, where, go] = pick(AWAY);
+      st = {type, text: `There are ${s} ${W} ${where}. ${N(y, W)} ${y === 1 ? ONE_VERB[go] : go}. How many ${W} are left?`, nums: [s, y], ans: x, p: {a: s, b: y, op: '-'}, ops: ['-']}; }
+    else if (type === 'eat') { const food = pick(['cookies','grapes','apples','crackers','cherries']);
+      st = {type, text: `${A[0]} had ${s} ${food}. ${A[1] === 'he' ? 'He' : 'She'} ate ${y} of them. How many ${food} are left?`, nums: [s, y], ans: x, p: {a: s, b: y, op: '-'}, ops: ['-']}; }
+    else if (type === 'part') st = {type, text: `${A[0]} has ${N(x, T)}. ${A[0]} and ${B[0]} have ${s} ${T} altogether. How many ${T} does ${B[0]} have?`,
+      nums: [x, s], ans: y, p: {a: s, b: x, op: '-'}, ops: ['-', '+']};
+    else { if (x === y) continue; const big = Math.max(x, y) + rnd(0, 10 - Math.max(x, y)), small = Math.min(x, y);
+      st = {type, text: `${A[0]} has ${N(big, T)}. ${B[0]} has ${N(small, T)}. How many more ${T} does ${A[0]} have than ${B[0]}?`,
+        nums: [big, small], ans: big - small, p: {a: big, b: small, op: '-'}, ops: ['-', '+']}; }
+  } while ((!st || (prev && prev.text === st.text)) && ++tries < 20);
+  st.p.ans = st.ans;
+  st.choices = makeChoices(st.p, 10);
+  st.build = Math.random() < .5;
+  return st;
+}
+/* does the child's equation match the story?  a ○ b = c */
+function checkEquation(st, a, op, b, c) {
+  const val = op === '+' ? a + b : a - b;
+  if (val !== c) return 'math';
+  const used = [a, b, c].sort((m, n) => m - n).join(), need = [...st.nums, st.ans].sort((m, n) => m - n).join();
+  if (used !== need || !st.ops.includes(op)) return 'story';
+  if (op === '-' && (a !== st.p.a || b !== st.p.b)) return 'story';   /* whole minus the known part, as the story says */
+  return 'ok';
+}
+function renderBuild() {
+  const e = G.eq, slot = i => `<button class="slot ${G.sel === i ? 'sel' : ''}" data-slot="${i}" aria-label="box ${i + 1}">${e[i] === null ? '' : e[i]}</button>`;
+  $('#answers').className = 'answers build';
+  $('#answers').innerHTML = `<div class="eqrow">${slot(0)}<button class="opbtn" id="opBtn" aria-label="plus or minus">${e[3] === '+' ? '+' : e[3] === '-' ? '−' : '?'}</button>${slot(1)}<span class="eqs">=</span>${slot(2)}</div>
+    <div class="msg" id="eqMsg"></div>
+    <div class="pad">${Array.from({length: 11}, (_, n) => `<button class="num" data-num="${n}">${n}</button>`).join('')}<button class="num go" id="checkEq" aria-label="Check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="width:26px;height:26px"><path d="m5 12 5 5 9-10"/></svg></button></div>`;
+}
+
 /* state */
 const G = {run: 0, mode: 'belt', level: 1, i: 0, score: 0, results: [], p: null, missed: false, lock: false, timer: null, left: 0, hint: false};
 
@@ -343,10 +435,10 @@ function renderMute() { $('#muteBtn').innerHTML = SPEAKER(!save.mute); }
 function renderHome() {
   G.run++;
   stopTimer();
-  setBelt(Math.max(save.belt[1], save.belt[2]));
+  setBelt(Math.max(save.belt[1], save.belt[2], save.belt[3]));
   $('#chip').textContent = '';
   $('#heroNinja').innerHTML = `<div class="duo">${fighter('hero')}${fighter('foe')}</div>`;
-  $('#levels').innerHTML = [1, 2].map(l => {
+  $('#levels').innerHTML = [1, 2, 3].map(l => {
     const b = BELTS[save.belt[l]];
     return `<div class="lvl">
       <h2>${LEVELS[l].label}</h2>
@@ -365,7 +457,7 @@ function renderHome() {
 
 function start(mode, level) {
   G.run++;
-  Object.assign(G, {mode, level, i: 0, score: 0, results: [], p: null, lock: false});
+  Object.assign(G, {mode, level, i: 0, score: 0, results: [], p: null, st: null, lock: false});
   const beltIdx = save.belt[level];
   setBelt(beltIdx);
   const ar = $('#arena'); ar.querySelectorAll('.fighter').forEach(f => f.remove()); ar.insertAdjacentHTML('beforeend', fighter('hero') + fighter('foe'));
@@ -400,13 +492,26 @@ function tick() {
 function stopTimer() { if (G.timer) { clearInterval(G.timer); G.timer = null; } }
 
 function nextQ() {
-  G.p = makeProblem(G.level, G.p);
   G.missed = false; G.lock = false;
   hideHint();
   const board = $('#board');
   board.classList.remove('enter'); void board.offsetWidth; board.classList.add('enter');
-  $('#eq').textContent = `${G.p.a} ${G.p.op === '+' ? '+' : '−'} ${G.p.b} = ?`;
-  $('#answers').innerHTML = G.p.choices.map(v => `<button class="ans" data-v="${v}">${v}</button>`).join('');
+  board.classList.toggle('story', G.level === 3);
+  $('#play').classList.toggle('storymode', G.level === 3);
+  if (G.level === 3) {
+    G.st = makeStory(G.st);
+    G.p = G.st.p;
+    $('#eq').textContent = G.st.text;
+    $('#play').classList.toggle('building', G.st.build);
+    if (G.st.build) { G.eq = [null, null, null, null]; G.sel = 0; renderBuild(); }
+    else { $('#answers').className = 'answers'; $('#answers').innerHTML = G.st.choices.map(v => `<button class="ans" data-v="${v}">${v}</button>`).join(''); }
+  } else {
+    G.p = makeProblem(G.level, G.p);
+    $('#play').classList.remove('building');
+    $('#eq').textContent = `${G.p.a} ${G.p.op === '+' ? '+' : '−'} ${G.p.b} = ?`;
+    $('#answers').className = 'answers';
+    $('#answers').innerHTML = G.p.choices.map(v => `<button class="ans" data-v="${v}">${v}</button>`).join('');
+  }
   $('#hintBtn').classList.remove('nudge');
   renderHud();
 }
@@ -414,9 +519,11 @@ function nextQ() {
 function answer(btn) {
   if (G.lock || btn.disabled) return;
   const v = +btn.dataset.v;
-  if (v === G.p.ans) {
+  if (v === G.p.ans) { btn.classList.add('good'); onRight(); }
+  else { btn.classList.add('bad'); btn.disabled = true; onWrong(); }
+}
+function onRight() {
     G.lock = true;
-    btn.classList.add('good');
     sfx.good();
     if (G.mode === 'belt') {
       G.results.push(!G.missed); if (!G.missed) G.score++;
@@ -430,9 +537,9 @@ function answer(btn) {
       G.score++; renderHud();
       setTimeout(() => { if (G.timer) nextQ(); }, 650);
     }
-  } else {
+}
+function onWrong(rightText) {
     sfx.bad(); counter();
-    btn.classList.add('bad'); btn.disabled = true;
     if (G.mode === 'belt') {
       G.missed = true;
       G.lock = true; const q = G.p;
@@ -442,9 +549,9 @@ function answer(btn) {
       G.lock = true;
       const right = [...document.querySelectorAll('.ans')].find(b => +b.dataset.v === G.p.ans);
       if (right) right.classList.add('show');
-      setTimeout(() => { if (G.timer) nextQ(); }, 1000);
+      const m = $('#eqMsg'); if (m && rightText) m.textContent = rightText;
+      setTimeout(() => { if (G.timer) nextQ(); }, rightText ? 1600 : 1000);
     }
-  }
 }
 
 const MOVES = {punch: {react: 'hit', at: 190}, kick: {react: 'down', at: 210}, throw: {react: 'flip', at: 230}};
@@ -596,14 +703,35 @@ document.addEventListener('click', e => {
     return;
   }
   const ans = e.target.closest('.ans');
-  if (ans) answer(ans);
+  if (ans) { answer(ans); return; }
+  if (G.lock || !G.st || !G.st.build || G.level !== 3) return;
+  const sl = e.target.closest('[data-slot]');
+  if (sl) { G.sel = +sl.dataset.slot; renderBuild(); return; }
+  if (e.target.closest('#opBtn')) { G.eq[3] = G.eq[3] === '+' ? '-' : '+'; sfx.tick && sfx.tick(); renderBuild(); return; }
+  const nb = e.target.closest('[data-num]');
+  if (nb) {
+    G.eq[G.sel] = +nb.dataset.num;
+    const next = [0, 1, 2].find(i => G.eq[i] === null);
+    G.sel = next === undefined ? G.sel : next;
+    renderBuild(); return;
+  }
+  if (e.target.closest('#checkEq')) {
+    const [a, b, c, op] = G.eq, m = $('#eqMsg');
+    if (a === null || b === null || c === null || !op) { if (m) m.textContent = op ? 'Fill in every box.' : 'Tap ? to pick + or −.'; return; }
+    const r = checkEquation(G.st, a, op, b, c);
+    if (r === 'ok') { $('#answers').querySelector('.eqrow').classList.add('good'); onRight(); return; }
+    const st = G.st, right = `${st.p.a} ${st.p.op === '+' ? '+' : '−'} ${st.p.b} = ${st.ans}`;
+    if (m) m.textContent = r === 'math' ? 'Check the math!' : 'True, but does it match the story?';
+    $('#answers').querySelector('.eqrow').classList.remove('bad'); void $('#answers').offsetWidth; $('#answers').querySelector('.eqrow').classList.add('bad');
+    onWrong(G.mode === 'spar' ? right : '');
+  }
 });
 $('#homeBtn').addEventListener('click', renderHome);
 $('#hintBtn').addEventListener('click', () => { if (!G.lock) (G.hint ? hideHint() : showHint()); });
 $('#muteBtn').addEventListener('click', () => { save.mute = !save.mute; persist(); renderMute(); });
 $('#resetBtn').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#resetBtn').textContent = 'Tap again to reset'; return; }
-  save.belt = {1: 0, 2: 0}; save.best = {1: 0, 2: 0}; persist(); renderHome();
+  save.belt = {1: 0, 2: 0, 3: 0}; save.best = {1: 0, 2: 0, 3: 0}; persist(); renderHome();
 });
 
 renderMute();
