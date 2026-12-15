@@ -58,6 +58,7 @@ section{flex:1;display:flex;flex-direction:column}
 background:repeating-linear-gradient(0deg,transparent 0 10px,#00000018 10px 12px),linear-gradient(var(--wood),var(--wood2));box-shadow:inset 0 3px 0 #ffffff40,0 6px 0 #00000030}
 .eq{position:relative;z-index:1;font-weight:800;font-size:clamp(42px,13vw,62px);color:#fff;text-shadow:0 3px 0 #3a1f0b;white-space:nowrap;letter-spacing:.02em}
 .board.enter{animation:drop .35s ease-out}
+.board.bal .eq{font-size:clamp(34px,10vw,56px)}
 @keyframes drop{from{transform:translateY(-24px);opacity:0}}
 .arena{position:relative;min-height:176px;display:flex;justify-content:center;align-items:flex-end;gap:26px;padding-bottom:12px}
 .arena::before{content:'';position:absolute;left:50%;bottom:4px;width:min(92%,320px);height:22px;transform:translateX(-50%);border-radius:50%;background:var(--mat)}
@@ -216,6 +217,7 @@ header{height:48px}.icon{width:44px;height:44px}.chip{font-size:17px}
 .num:active,.slot:active,.opbtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
 .num.go{background:var(--red);color:#fff;font-size:17px}
 .answers.build .msg{min-height:22px;font-weight:800;color:var(--red);font-size:16px;text-align:center}
+.hint .balnote{font-weight:800;font-size:14px;text-align:center;max-width:260px;align-self:center}
 .lvl:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto);grid-auto-flow:column;column-gap:12px;align-items:center}
 .lvl:nth-child(3) .beltpic{height:34px}
 @media (min-width:700px){
@@ -283,7 +285,7 @@ const STORY_BELTS = BELTS.concat([
 const beltsFor = l => l === 3 ? STORY_BELTS : BELTS;
 const topFor = l => beltsFor(l).length - 1;
 const swatchBg = b => !b.s ? b.c : `linear-gradient(90deg,${b.c} 0 50%,${[0, 1, 2].slice(0, b.s).map(i => `#d62828 ${54 + i * 14}% ${62 + i * 14}%,${b.c} ${62 + i * 14}% ${68 + i * 14}%`).join(',')},${b.c} 0)`;
-const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}, 3:{label:'Stories', max:10}};
+const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}, 3:{label:'Mixed', max:20}};
 const TEST_LEN = 10, PASS = 8, SPAR_SECS = 60;
 
 let save = {belt:{1:0, 2:0, 3:0}, best:{1:0, 2:0, 3:0}, mute:false};
@@ -395,8 +397,10 @@ function makeStory(prev) {
   do {
     const type = pick(['combine', 'more', 'away', 'eat', 'part', 'compare']);
     const T = pick(THINGS), [A, B] = twoKids();
-    const minus = ['away', 'eat', 'part', 'compare'].includes(type), ten = minus && Math.random() < .45;  /* subtraction starts at 10 about 45% of the time */
-    const s = ten ? 10 : rnd(3, 10), x = rnd(1, s - 1), y = s - x;            /* s = x + y, all parts at least 1 */
+    const minus = ['away', 'eat', 'part', 'compare'].includes(type), ten = minus && Math.random() < .25;  /* some subtraction starts at exactly 10 */
+    let x = rnd(1, 10), y = rnd(1, 10);                                      /* parts up to 10 each, whole up to 20 */
+    if (ten) { x = rnd(1, 9); y = 10 - x; }
+    const s = x + y;
     if (type === 'combine') st = {type, text: `${A[0]} has ${N(x, T)}. ${B[0]} has ${N(y, T)}. How many ${T} do they have altogether?`,
       nums: [x, y], ans: s, p: {a: x, b: y, op: '+'}, ops: ['+']};
     else if (type === 'more') st = {type, text: `${A[0]} has ${N(x, T)}. ${B[0]} gives ${A[1] === 'he' ? 'him' : 'her'} ${y} more. How many ${T} does ${A[0]} have now?`,
@@ -407,12 +411,12 @@ function makeStory(prev) {
       st = {type, text: `${A[0]} had ${s} ${food}. ${A[1] === 'he' ? 'He' : 'She'} ate ${y} of them. How many ${food} are left?`, nums: [s, y], ans: x, p: {a: s, b: y, op: '-'}, ops: ['-']}; }
     else if (type === 'part') st = {type, text: `${A[0]} has ${N(x, T)}. ${A[0]} and ${B[0]} have ${s} ${T} altogether. How many ${T} does ${B[0]} have?`,
       nums: [x, s], ans: y, p: {a: s, b: x, op: '-'}, ops: ['-', '+']};
-    else { if (x === y) continue; const big = ten ? 10 : Math.max(x, y) + rnd(0, 10 - Math.max(x, y)), small = Math.min(x, y);
+    else { if (x === y) continue; const big = Math.max(x, y) + (ten ? 0 : rnd(0, 10)), small = Math.min(x, y);
       st = {type, text: `${A[0]} has ${N(big, T)}. ${B[0]} has ${N(small, T)}. How many more ${T} does ${A[0]} have than ${B[0]}?`,
         nums: [big, small], ans: big - small, p: {a: big, b: small, op: '-'}, ops: ['-', '+']}; }
   } while ((!st || (prev && prev.text === st.text)) && ++tries < 20);
   st.p.ans = st.ans;
-  st.choices = makeChoices(st.p, 10);
+  st.choices = makeChoices(st.p, 20);
   st.build = Math.random() < .5;
   return st;
 }
@@ -430,7 +434,28 @@ function renderBuild() {
   $('#answers').className = 'answers build';
   $('#answers').innerHTML = `<div class="eqrow">${slot(0)}<button class="opbtn" id="opBtn" aria-label="plus or minus">${e[3] === '+' ? '+' : e[3] === '-' ? '−' : '?'}</button>${slot(1)}<span class="eqs">=</span>${slot(2)}</div>
     <div class="msg" id="eqMsg"></div>
-    <div class="pad">${Array.from({length: 11}, (_, n) => `<button class="num" data-num="${n}">${n}</button>`).join('')}<button class="num go" id="checkEq" aria-label="Check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="width:26px;height:26px"><path d="m5 12 5 5 9-10"/></svg></button></div>`;
+    <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(n => `<button class="num" data-num="${n}">${n}</button>`).join('')}<button class="num" id="backEq" aria-label="Erase box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:26px;height:26px"><path d="M9 5h11v14H9l-6-7zM12 9l5 6M17 9l-5 6"/></svg></button><button class="num go" id="checkEq" aria-label="Check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" style="width:26px;height:26px"><path d="m5 12 5 5 9-10"/></svg></button></div>`;
+}
+
+
+/* "make both sides equal":  10 − 9 = 1 + __   /   4 + 1 = 9 − __ */
+function makeBalance(prev) {
+  let q, tries = 0;
+  do {
+    const left = makeProblem(Math.random() < .5 ? 1 : 2), v = left.ans;
+    const rop = Math.random() < .5 && v > 0 ? '+' : '-';
+    let c, blank;
+    if (rop === '+') { c = rnd(0, v); blank = v - c; }
+    else { c = rnd(Math.max(v, 1), Math.min(20, v + 10)); blank = c - v; }
+    if (c === v && Math.random() < .7) continue;            /* keep "x = x + 0" rare */
+    const M = o => o === '+' ? '+' : '−';
+    q = {a: left.a, b: left.b, op: left.op, v, c, rop, ans: blank,
+      text: `${left.a} ${M(left.op)} ${left.b} = ${c} ${M(rop)} ?`};
+  } while ((!q || (prev && prev.text === q.text)) && ++tries < 20);
+  const set = new Set([q.ans]);
+  for (const d of shuffle([q.v, q.ans + 1, q.ans - 1, q.ans + 2, q.ans - 2, q.c, q.ans + 3])) { if (set.size >= 4) break; if (d >= 0 && d <= 20) set.add(d); }
+  q.choices = shuffle([...set]);
+  return q;
 }
 
 /* state */
@@ -513,9 +538,18 @@ function nextQ() {
   hideHint();
   const board = $('#board');
   board.classList.remove('enter'); void board.offsetWidth; board.classList.add('enter');
-  board.classList.toggle('story', G.level === 3);
-  $('#play').classList.toggle('storymode', G.level === 3);
-  if (G.level === 3) {
+  const kind = G.level !== 3 ? 'eq' : pick(['eq', 'eq', 'bal', 'bal', 'story', 'story', 'story']);
+  G.kind = kind;
+  board.classList.toggle('story', kind === 'story'); board.classList.remove('bal');
+  $('#play').classList.toggle('storymode', kind === 'story');
+  G.st = kind === 'story' ? G.st : null;
+  if (kind === 'bal') {
+    G.p = makeBalance(G.p);
+    $('#play').classList.remove('building');
+    $('#eq').textContent = G.p.text; board.classList.add('bal');
+    $('#answers').className = 'answers';
+    $('#answers').innerHTML = G.p.choices.map(v => `<button class="ans" data-v="${v}">${v}</button>`).join('');
+  } else if (kind === 'story') {
     G.st = makeStory(G.st);
     G.p = G.st.p;
     $('#eq').textContent = G.st.text;
@@ -523,7 +557,7 @@ function nextQ() {
     if (G.st.build) { G.eq = [null, null, null, null]; G.sel = 0; G.pend = null; renderBuild(); }
     else { $('#answers').className = 'answers'; $('#answers').innerHTML = G.st.choices.map(v => `<button class="ans" data-v="${v}">${v}</button>`).join(''); }
   } else {
-    G.p = makeProblem(G.level, G.p);
+    G.p = makeProblem(G.level === 3 ? 2 : G.level, G.p && G.p.choices && !G.p.text ? G.p : null);
     $('#play').classList.remove('building');
     $('#eq').textContent = `${G.p.a} ${G.p.op === '+' ? '+' : '−'} ${G.p.b} = ?`;
     $('#answers').className = 'answers';
@@ -634,9 +668,10 @@ function hintPlan({a, b, op}) {
     bond: splitBond(a, M, b, 'left', 10, ones, [`10 ${M} ${b} = ${10 - b}`, `${10 - b} + ${ones} = ?`])};
 }
 function showHint() {
-  const plan = hintPlan(G.p);
+  const plan = hintPlan(G.kind === 'bal' ? {a: G.p.a, b: G.p.b, op: G.p.op} : G.p);
   const hint = $('#hint');
-  hint.innerHTML = `<div class="strips">${plan.strips.map(stripHTML).join('')}</div>${plan.bond}`;
+  hint.innerHTML = `<div class="strips">${plan.strips.map(stripHTML).join('')}</div>${plan.bond}` +
+    (G.kind === 'bal' ? `<div class="balnote">Solve the left side, then make the right side the same.</div>` : '');
   hint.hidden = false; $('#arena').classList.add('hinting'); G.hint = true;
 }
 function hideHint() { $('#hint').hidden = true; $('#arena').classList.remove('hinting'); G.hint = false; }
@@ -731,16 +766,18 @@ document.addEventListener('click', e => {
     const n = +nb.dataset.num;
     const advance = () => { const next = [0, 1, 2].find(i => G.eq[i] === null); if (next !== undefined) G.sel = next; };
     if (G.pend !== null && G.pend !== undefined) {
-      /* typed "1" then "0": make it 10 in the same box */
-      if (n === 0) { G.eq[G.pend] = 10; G.pend = null; advance(); renderBuild(); return; }
+      /* typed "1" then "5" -> 15, "2" then "0" -> 20, in the same box */
+      const two = G.eq[G.pend] * 10 + n;
+      if (two <= 20) { G.eq[G.pend] = two; G.pend = null; advance(); renderBuild(); return; }
       G.pend = null; advance();
       if (G.eq[G.sel] !== null && [0, 1, 2].every(i => G.eq[i] !== null)) { G.eq[G.sel] = n; renderBuild(); return; }
     }
     G.eq[G.sel] = n;
-    if (n === 1) G.pend = G.sel;   /* wait: the next tap might be 0 */
+    if (n === 1 || n === 2) G.pend = G.sel;   /* wait: the next tap might make 10-20 */
     else advance();
     renderBuild(); return;
   }
+  if (e.target.closest('#backEq')) { G.eq[G.sel] = null; G.pend = null; renderBuild(); return; }
   if (e.target.closest('#checkEq')) {
     const [a, b, c, op] = G.eq, m = $('#eqMsg');
     if (a === null || b === null || c === null || !op) { if (m) m.textContent = op ? 'Fill in every box.' : 'Tap ? to pick + or −.'; return; }
