@@ -63,7 +63,12 @@ section{flex:1;display:flex;flex-direction:column}
 .pip.ok{background:var(--good)}.pip.miss{background:#f0a23a}.pip.now{outline:3px solid var(--red);outline-offset:2px}
 .timer{flex:1;height:16px;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
 .timer i{display:block;height:100%;width:100%;background:var(--red);transition:width .1s linear}
-.score{font-weight:800;font-size:26px;min-width:56px;text-align:right}
+.score{font-weight:800;font-size:26px;min-width:40px;text-align:right}
+.goals{flex:none;max-width:56%;font-weight:700;font-size:15px;line-height:1.1;text-align:left}
+.goals div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.goals b{font-weight:800;color:var(--red)}
+.goals .beat{color:var(--good);font-weight:800}
+.best span{white-space:nowrap}
 .board{position:relative;width:min(100%,400px);height:104px;margin:10px auto 0;display:grid;place-items:center;border-radius:14px;
 background:repeating-linear-gradient(0deg,transparent 0 10px,#00000018 10px 12px),linear-gradient(var(--wood),var(--wood2));box-shadow:inset 0 3px 0 #ffffff40,0 6px 0 #00000030}
 .eq{position:relative;z-index:1;font-weight:800;font-size:clamp(42px,13vw,62px);color:#fff;text-shadow:0 3px 0 #3a1f0b;white-space:nowrap;letter-spacing:.02em}
@@ -171,7 +176,7 @@ header{height:72px}.chip{font-size:22px}.icon{width:52px;height:52px}
 .hero h1{font-size:76px}.duo{gap:44px}.duo .fighter{width:180px;height:210px}.mat{width:440px}
 .levels{gap:20px}.lvl{padding:20px;gap:14px}.lvl h2{font-size:min(50px,20cqi)}.lvl .beltpic{height:62px}.lvl .bname{font-size:18px}
 .btn{min-height:62px;font-size:23px}.btn svg{width:24px;height:24px}.note,.best,.reset{font-size:17px}
-.hud{height:50px;gap:11px}.pip{width:30px;height:30px}.timer{height:22px}.score{font-size:36px}
+.hud{height:50px;gap:11px}.pip{width:30px;height:30px}.timer{height:22px}.score{font-size:36px;min-width:56px}.goals{font-size:21px}
 .board{width:min(100%,660px);height:150px;margin-top:14px}.eq{font-size:88px}
 .arena{min-height:260px;gap:50px}.arena .fighter{width:170px;height:198px}.arena::before{width:min(80%,500px);height:28px}
 .pow{width:150px;height:120px}.pow.left{margin-left:-150px}.pow.big{width:210px;height:168px;margin-left:-40px}.pow.big b{font-size:36px}.pow b{font-size:27px}
@@ -197,7 +202,7 @@ header{height:48px}.icon{width:44px;height:44px}.chip{font-size:17px}
 .hero h1{font-size:40px}.duo .fighter{width:96px;height:112px}.mat{width:240px}
 .lvl{padding:10px;gap:8px}.lvl h2{font-size:min(30px,20cqi)}.lvl .beltpic{height:38px}.btn{min-height:46px;font-size:17px}
 #play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"hud hud" "board ans" "arena ans" "arena hb";column-gap:20px;grid-template-rows:auto auto 1fr auto}
-.hud{grid-area:hud;height:30px}.pip{width:20px;height:20px}
+.hud{grid-area:hud;height:30px}.goals{font-size:14px}.pip{width:20px;height:20px}
 .board{grid-area:board;height:76px;margin-top:4px}.eq{font-size:46px}
 .arena{grid-area:arena;min-height:150px;gap:26px}.arena .fighter{width:92px;height:108px}
 .pow{width:96px;height:78px}.pow.left{margin-left:-96px}.pow b{font-size:17px}
@@ -379,6 +384,15 @@ function loadSave(key) {
   return v;
 }
 let save = loadSave(KEY);
+/* sparring targets: this kid's own best, and the highest best among the kids on this device (a tie goes to whoever is playing) */
+function goalsFor(l) {
+  const g = {mine: save.best[l], top: save.best[l], who: null};
+  for (const k of cfg && kid ? cfg.kids : []) {
+    const s = k !== kid && readJSON(saveKey(k)), b = s && s.best && s.best[l] || 0;
+    if (b > g.top) { g.top = b; g.who = k; }
+  }
+  return g;
+}
 const persist = () => writeJSON(saveKey(kid), save);
 
 /* log: running totals per day, kid and level, so sending the same row twice never double counts */
@@ -756,6 +770,8 @@ async function renderGrown() {
     : `Could not reach your Google Sheet just now. Time for ${names} is saved here and will be sent later.`);
 }
 
+const topLine = g => g.who ? ` <span>· Top: ${esc(g.who)} ${g.top}</span>` : '';
+
 function renderHome() {
   if (cfg && !kid) { renderWho(); return; }
   G.run++;
@@ -774,7 +790,7 @@ function renderHome() {
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Belt test</button>
       <button class="btn" data-go="spar" data-l="${l}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/></svg>Sparring</button>
-      <div class="best">Best: ${save.best[l]}</div>
+      <div class="best"><span>Best: ${save.best[l]}</span>${topLine(goalsFor(l))}</div>
     </div>`;
   }).join('');
   resetArmed = false; $('#resetBtn').textContent = 'Reset belts';
@@ -795,10 +811,20 @@ function start(mode, level) {
   } else {
     $('#chip').innerHTML = `${LEVELS[level].label} sparring`;
     G.left = SPAR_SECS * 10;
+    G.goals = goalsFor(level);
     G.timer = setInterval(tick, 100);
   }
   show('play');
   nextQ();
+}
+
+/* what to beat, next to the running score; each line turns green once it is beaten */
+function goalsHTML() {
+  const g = G.goals, line = (n, text, won) => `<div${G.score > n ? ' class="beat"' : ''}>${G.score > n ? won : text}</div>`;
+  if (!g.top) return line(0, 'Set a top score!', 'New top score!');
+  if (!cfg || !kid) return line(g.mine, `Best: <b>${g.mine}</b>`, 'New best!');
+  if (!g.who) return line(g.mine, `Top: you <b>${g.top}</b>`, 'New top score!');
+  return line(g.top, `Top: ${esc(g.who)} <b>${g.top}</b>`, 'New top score!') + (G.score > g.top ? '' : line(g.mine, `Your best: <b>${g.mine}</b>`, 'New best!'));
 }
 
 function renderHud() {
@@ -808,7 +834,7 @@ function renderHud() {
       return `<span class="pip ${c}"></span>`;
     }).join('');
   } else {
-    $('#hud').innerHTML = `<div class="timer"><i id="bar" style="width:${G.left / (SPAR_SECS * 10) * 100}%"></i></div><div class="score">${G.score}</div>`;
+    $('#hud').innerHTML = `<div class="timer"><i id="bar" style="width:${G.left / (SPAR_SECS * 10) * 100}%"></i></div><div class="goals">${goalsHTML()}</div><div class="score">${G.score}</div>`;
   }
 }
 
@@ -1036,14 +1062,14 @@ function finishBelt() {
 }
 
 function finishSpar() {
-  const l = G.level, best = G.score > save.best[l];
+  const l = G.level, g = G.goals, best = G.score > g.mine, top = cfg && kid && G.score > g.top;
   if (best) { save.best[l] = G.score; persist(); sfx.win(); }
   const done = $('#done');
   done.className = 'done' + (best ? ' win' : '');
   done.innerHTML = `<div id="doneNinja">${fighter('hero')}</div>
-    <h2>${best ? 'New best!' : 'Time!'}</h2>
+    <h2>${top ? 'New top score!' : best ? 'New best!' : 'Time!'}</h2>
     <div class="big">${G.score}</div>
-    <div class="best">Best: ${save.best[l]}</div>
+    <div class="best"><span>Best: ${save.best[l]}</span>${topLine(goalsFor(l))}</div>
     <div class="row">
       <button class="btn red" data-go="spar" data-l="${l}">Spar again</button>
       <button class="btn" data-go="home">Home</button>
