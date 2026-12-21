@@ -47,6 +47,16 @@ section{flex:1;display:flex;flex-direction:column}
 .best{font-size:14px;color:var(--muted);text-align:center;margin-top:-4px}
 .note{color:var(--muted);font-size:14px;text-align:center;margin:16px 0 4px}
 .reset{background:none;border:0;color:var(--muted);font-size:14px;text-decoration:underline;min-height:44px;align-self:center}
+.foot{display:flex;justify-content:center;gap:26px}
+.whochip{background:none;border:0;min-height:44px;padding:0 10px;font-weight:800}
+.whochip small{font-weight:500;font-size:14px;color:var(--muted);text-decoration:underline;margin-left:6px}
+/* who is playing, grown-ups */
+.ask{align-items:center;justify-content:center;gap:16px;text-align:center;padding-bottom:30px}
+.ask h2{font:400 clamp(34px,10vw,46px)/1.05 'Kaushan Script',cursive;margin:0;color:var(--red);text-wrap:balance}
+.ask p{margin:0;max-width:420px;color:var(--muted)}
+.ask .btn{width:min(100%,340px);min-height:76px;font-size:28px}
+.ask .btn.small{min-height:50px;font-size:18px}
+.ask input{width:min(100%,420px);min-height:50px;font:inherit;font-size:16px;padding:6px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 /* play */
 .hud{height:34px;display:flex;align-items:center;justify-content:center;gap:7px}
 .pip{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);background:var(--card)}
@@ -174,7 +184,7 @@ header{height:72px}.chip{font-size:22px}.icon{width:52px;height:52px}
 @media (min-width:900px) and (orientation:landscape){
 .app{max-width:1240px}
 #home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:center;column-gap:40px}
-#home .note,#home .reset{grid-column:1/-1}
+#home .note,#home .foot{grid-column:1/-1}
 #play{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"hud hud" "board ans" "arena ans" "arena hb";column-gap:36px;align-content:center;grid-template-rows:auto auto auto auto}
 .hud{grid-area:hud}.board{grid-area:board}.arena{grid-area:arena}.hint{flex-direction:column;gap:10px;--c:40px}.answers{grid-area:ans;align-self:center}.hintbtn{grid-area:hb;align-self:start}
 }
@@ -183,7 +193,7 @@ header{height:72px}.chip{font-size:22px}.icon{width:52px;height:52px}
 .app{max-width:none}
 header{height:48px}.icon{width:44px;height:44px}.chip{font-size:17px}
 #home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);column-gap:20px;align-items:center}
-#home .note,#home .reset{grid-column:1/-1;margin:6px 0 0}
+#home .note,#home .foot{grid-column:1/-1;margin:6px 0 0}
 .hero h1{font-size:40px}.duo .fighter{width:96px;height:112px}.mat{width:240px}
 .lvl{padding:10px;gap:8px}.lvl h2{font-size:min(30px,20cqi)}.lvl .beltpic{height:38px}.btn{min-height:46px;font-size:17px}
 #play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"hud hud" "board ans" "arena ans" "arena hb";column-gap:20px;grid-template-rows:auto auto 1fr auto}
@@ -250,7 +260,17 @@ header{height:48px}.icon{width:44px;height:44px}.chip{font-size:17px}
   </div>
   <div class="levels" id="levels"></div>
   <p class="note">8 of 10 right earns the next belt. Sparring is 60 seconds.</p>
-  <button class="reset" id="resetBtn">Reset belts</button>
+  <div class="foot"><button class="reset" id="resetBtn">Reset belts</button><button class="reset" data-go="grown">Grown-ups</button></div>
+</section>
+
+<section id="who" class="ask" hidden></section>
+
+<section id="grown" class="ask" hidden>
+  <h2>Daily report</h2>
+  <p id="grownStatus" role="status"></p>
+  <input id="grownLink" type="text" aria-label="Setup link" placeholder="Paste the setup link here" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="btn small red" id="grownSave">Connect this device</button>
+  <button class="btn small" data-go="home">Done</button>
 </section>
 
 <section id="play" hidden>
@@ -285,12 +305,80 @@ const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}, 3:{label
 const ALL = [1, 2, 3, 4];
 const TEST_LEN = 10, PASS = 8, SPAR_SECS = 60;
 
-let save = {belt:{1:0, 2:0, 3:0, 4:0}, best:{1:0, 2:0, 3:0, 4:0}, mute:false};
-try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.belt && s.best) save = Object.assign(save, s); } catch (e) {}
-for (const l of ALL) { save.belt[l] = save.belt[l] || 0; save.best[l] = save.best[l] || 0; }
-/* v2 added purple between blue (4) and brown: anyone already at brown or higher keeps the same belt */
-if (!save.v) { for (const l of [1, 2, 3]) if (save.belt[l] >= 5) save.belt[l]++; save.v = 2; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+/* ---------- daily report ----------
+   Off until a grown-up opens the setup link (#report=<Apps Script URL>&kids=A,B) on this device.
+   The URL and the names stay in this browser, never in this public file. */
+const CFG_KEY = 'ninjaMath.report', LOG_KEY = 'ninjaMath.log', CLAIM_KEY = 'ninjaMath.claimed';
+const readJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+function parseSetup(text) {
+  const at = String(text).indexOf('#');
+  if (at < 0) return null;
+  const q = new URLSearchParams(String(text).slice(at + 1).trim());
+  const url = q.get('report') || '';
+  const kids = [...new Set((q.get('kids') || '').split(',').map(k => k.trim().slice(0, 20)).filter(Boolean))].slice(0, 6);
+  /* only ever send to Google Apps Script */
+  return /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(url) && kids.length ? {url, kids} : null;
+}
+let cfg = parseSetup(location.hash);
+if (cfg) writeJSON(CFG_KEY, cfg); else cfg = readJSON(CFG_KEY);
+let kid = null;
+
+/* belts: each kid has their own copy; without the report the original one is used */
+const saveKey = k => k ? `${KEY}.${k.toLowerCase()}` : KEY;
+function loadSave(key) {
+  const v = {belt:{}, best:{}, mute:false}, s = readJSON(key);
+  if (s && s.belt && s.best) Object.assign(v, s);
+  for (const l of ALL) { v.belt[l] = v.belt[l] || 0; v.best[l] = v.best[l] || 0; }
+  /* v2 added purple between blue (4) and brown: anyone already at brown or higher keeps the same belt */
+  if (!v.v) { for (const l of [1, 2, 3]) if (v.belt[l] >= 5) v.belt[l]++; v.v = 2; writeJSON(key, v); }
+  return v;
+}
+let save = loadSave(KEY);
+const persist = () => writeJSON(saveKey(kid), save);
+
+/* log: running totals per day, kid and level, so sending the same row twice never double counts */
+const log = Object.assign({device: Math.random().toString(36).slice(2, 10), rows: {}, sentAt: 0}, readJSON(LOG_KEY));
+const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+const pending = () => Object.values(log.rows).filter(r => r.dirty);
+function track(add) {
+  if (!cfg || !kid) return;
+  const day = today(), key = [day, kid, G.level].join('|');
+  const row = log.rows[key] = log.rows[key] || {day, kid, num: G.level, ms: 0, n: 0, ok: 0};
+  for (const f in add) row[f] += add[f];
+  row.dirty = 1;
+  writeJSON(LOG_KEY, log);
+}
+/* a clock that runs only while a problem is on screen and someone is there: it stops 60 s after the last tap */
+const IDLE = 60000;
+let lastTap = 0, lastTick = Date.now(), sending = false;
+setInterval(() => {
+  const now = Date.now(), dt = Math.min(now - lastTick, 2000);
+  lastTick = now;
+  if (dt > 0 && !document.hidden && !$('#play').hidden && now - lastTap < IDLE) track({ms: dt});
+}, 1000);
+setInterval(() => { if (pending().length) sendLog(); }, 60000);
+
+/* resolves true once the sheet confirms; anything unconfirmed stays on the device and goes next time */
+async function sendLog(ping) {
+  if (!cfg || sending) return false;
+  const rows = pending().slice(0, 200);
+  if (!rows.length && !ping) return true;
+  sending = true;
+  const sent = rows.map(r => [r, r.ms, r.n, r.ok]);
+  try {
+    const res = await fetch(cfg.url, {method: 'POST', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'},
+      body: JSON.stringify({device: log.device, rows: rows.map(r => ({day: r.day, kid: r.kid, num: r.num, level: LEVELS[r.num] ? LEVELS[r.num].label : 'Level ' + r.num, sec: Math.round(r.ms / 1000), n: r.n, ok: r.ok}))})});
+    if (!(await res.json()).ok) return false;
+    for (const [r, ms, n, ok] of sent) if (r.ms === ms && r.n === n && r.ok === ok) delete r.dirty;
+    const old = Date.now() - 30 * 864e5;
+    for (const k in log.rows) if (!log.rows[k].dirty && Date.parse(log.rows[k].day) < old) delete log.rows[k];
+    log.sentAt = Date.now();
+    writeJSON(LOG_KEY, log);
+    return true;
+  } catch (e) { return false; } finally { sending = false; }
+}
 
 const fighter = kind => {
   const foe = kind === 'foe';
@@ -476,8 +564,8 @@ function makeTen(prev) {
 const G = {run: 0, mode: 'belt', level: 1, i: 0, score: 0, results: [], p: null, missed: false, lock: false, timer: null, left: 0, hint: false};
 
 function show(id) {
-  ['home', 'play', 'done'].forEach(s => $('#' + s).hidden = s !== id);
-  $('#homeBtn').hidden = id === 'home';
+  ['home', 'play', 'done', 'who', 'grown'].forEach(s => $('#' + s).hidden = s !== id);
+  $('#homeBtn').hidden = id === 'home' || id === 'who';
   window.scrollTo(0, 0);
 }
 function setBelt(b, el = document.documentElement) {
@@ -487,12 +575,53 @@ function setBelt(b, el = document.documentElement) {
 
 function renderMute() { $('#muteBtn').innerHTML = SPEAKER(!save.mute); }
 
+/* who is playing: asked on every visit, so one kid's time never lands on the other */
+function renderWho() {
+  G.run++;
+  stopTimer();
+  kid = null;
+  $('#chip').textContent = '';
+  const old = readJSON(KEY), has = old && old.belt && [...Object.values(old.belt), ...Object.values(old.best || {})].some(v => v > 0);
+  const claim = has && !readJSON(CLAIM_KEY);
+  $('#who').innerHTML = claim
+    ? `<h2>Whose belts are these?</h2><p>This device already has saved belts. Pick who earned them.</p>
+      ${cfg.kids.map((k, i) => `<button class="btn" data-claim="${i}">${esc(k)}</button>`).join('')}
+      ${cfg.kids.length > 1 ? '<button class="btn small" data-claim="all">Everyone keeps a copy</button>' : ''}`
+    : `<h2>Who is playing?</h2>${cfg.kids.map((k, i) => `<button class="btn" data-kid="${i}">${esc(k)}</button>`).join('')}
+      <button class="reset" data-go="grown">Grown-ups</button>`;
+  show('who');
+  sendLog();
+}
+function claimBelts(who) {
+  const old = readJSON(KEY);
+  cfg.kids.forEach((k, i) => { if ((who === 'all' || +who === i) && !readJSON(saveKey(k))) writeJSON(saveKey(k), old); });
+  writeJSON(CLAIM_KEY, 1);
+  renderWho();
+}
+function pickKid(i) { kid = cfg.kids[i]; save = loadSave(saveKey(kid)); renderMute(); renderHome(); }
+
+async function renderGrown() {
+  G.run++;
+  stopTimer();
+  $('#chip').textContent = '';
+  $('#grownLink').value = '';
+  const say = t => { $('#grownStatus').textContent = t; };
+  show('grown');
+  if (!cfg) { say('Not connected yet. Paste the setup link from your Google report page.'); return; }
+  say('Checking your Google Sheet...');
+  const ok = await sendLog(true), left = pending().length;
+  const names = cfg.kids.join(' and ');
+  say(ok ? `Connected. Time for ${names} goes to your Google Sheet.${left ? ' Some is still waiting to send.' : ''}`
+    : `Could not reach your Google Sheet just now. Time for ${names} is saved here and will be sent later.`);
+}
+
 function renderHome() {
+  if (cfg && !kid) { renderWho(); return; }
   G.run++;
   stopTimer();
   const best = ALL.reduce((m, l) => save.belt[l] > save.belt[m] ? l : m, 1);
   setBelt(beltsFor(best)[save.belt[best]]);
-  $('#chip').textContent = '';
+  $('#chip').innerHTML = kid ? `<button class="whochip" data-go="who">${esc(kid)}<small>switch</small></button>` : '';
   $('#heroNinja').innerHTML = `<div class="duo">${fighter('hero')}${fighter('foe')}</div>`;
   $('#levels').innerHTML = ALL.map(l => {
     const b = beltsFor(l)[save.belt[l]];
@@ -509,6 +638,7 @@ function renderHome() {
   }).join('');
   resetArmed = false; $('#resetBtn').textContent = 'Reset belts';
   show('home');
+  sendLog();
 }
 
 function start(mode, level) {
@@ -589,6 +719,7 @@ function answer(btn) {
   else { btn.classList.add('bad'); btn.disabled = true; onWrong(); }
 }
 function onRight() {
+    track({n: 1, ok: G.mode === 'belt' && G.missed ? 0 : 1});
     G.lock = true;
     sfx.good();
     if (G.mode === 'belt') {
@@ -612,6 +743,7 @@ function onWrong(rightText) {
       setTimeout(() => { if (G.p === q) G.lock = false; }, 950);
       const hb = $('#hintBtn'); hb.classList.remove('nudge'); void hb.offsetWidth; hb.classList.add('nudge');
     } else {
+      track({n: 1});
       G.lock = true;
       const right = [...document.querySelectorAll('.ans')].find(b => +b.dataset.v === G.p.ans);
       if (right) right.classList.add('show');
@@ -750,6 +882,7 @@ function finishBelt() {
     </div>`;
   $('#chip').textContent = '';
   show('done');
+  sendLog();
 }
 
 function finishSpar() {
@@ -768,6 +901,7 @@ function finishSpar() {
   $('#doneNinja .fighter').style.cssText = 'width:120px;height:140px';
   $('#chip').textContent = '';
   show('done');
+  sendLog();
 }
 
 /* events */
@@ -776,9 +910,13 @@ document.addEventListener('click', e => {
   const go = e.target.closest('[data-go]');
   if (go) {
     const l = +go.dataset.l;
-    if (go.dataset.go === 'home') renderHome(); else start(go.dataset.go, l);
+    if (go.dataset.go === 'home') renderHome(); else if (go.dataset.go === 'who') renderWho(); else if (go.dataset.go === 'grown') renderGrown(); else start(go.dataset.go, l);
     return;
   }
+  const pk = e.target.closest('[data-kid]');
+  if (pk) { pickKid(+pk.dataset.kid); return; }
+  const cl = e.target.closest('[data-claim]');
+  if (cl) { claimBelts(cl.dataset.claim); return; }
   const ans = e.target.closest('.ans');
   if (ans) { answer(ans); return; }
   if (G.lock || !G.st || !G.st.build || G.level !== 3) return;
@@ -820,6 +958,22 @@ $('#resetBtn').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#resetBtn').textContent = 'Tap again to reset'; return; }
   save.belt = {1: 0, 2: 0, 3: 0, 4: 0}; save.best = {1: 0, 2: 0, 3: 0, 4: 0}; persist(); renderHome();
 });
+
+$('#grownSave').addEventListener('click', () => {
+  const next = parseSetup($('#grownLink').value);
+  if (!next) { $('#grownStatus').textContent = 'That is not a setup link. Copy the whole link from your Google report page.'; return; }
+  cfg = next; kid = null; writeJSON(CFG_KEY, cfg); renderGrown();
+});
+document.addEventListener('pointerdown', () => { lastTap = Date.now(); }, true);
+document.addEventListener('keydown', () => { lastTap = Date.now(); }, true);
+/* leaving: send what we have. Back after 10 minutes: ask again who is playing */
+let leftAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { leftAt = Date.now(); sendLog(); }
+  else if (cfg && kid && leftAt && Date.now() - leftAt > 600000) renderWho();
+});
+window.addEventListener('online', () => sendLog());
+window.addEventListener('hashchange', () => { if (parseSetup(location.hash)) location.reload(); });
 
 renderMute();
 renderHome();
