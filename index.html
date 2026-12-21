@@ -31,13 +31,13 @@ header{display:flex;align-items:center;gap:10px;height:58px}
 [hidden]{display:none!important}
 section{flex:1;display:flex;flex-direction:column}
 /* home */
-.hero{display:grid;place-items:center;padding:6px 0 14px;position:relative}
+.hero{display:grid;place-items:center;align-content:center;padding:6px 0 14px;position:relative}
 .hero h1{font:400 clamp(40px,12vw,52px)/1.05 'Kaushan Script',cursive;margin:0;color:var(--red);text-wrap:balance}
 .duo{display:flex;gap:30px;align-items:flex-end;margin-top:4px}.duo .fighter{width:118px;height:138px}
 .mat{width:300px;max-width:90%;height:20px;margin-top:-16px;border-radius:50%;background:var(--mat)}
 .levels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.lvl{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:10px;align-items:stretch;box-shadow:0 5px 0 var(--line)}
-.lvl h2{margin:0;font-size:34px;line-height:1;text-align:center;font-weight:800}
+.lvl{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:10px;align-items:stretch;box-shadow:0 5px 0 var(--line);container-type:inline-size}
+.lvl h2{margin:0;font-size:min(34px,20cqi);line-height:1;text-align:center;font-weight:800;white-space:nowrap}
 .lvl .beltpic{height:44px;display:block;margin:0 auto}
 .lvl .bname{text-align:center;font-weight:700;color:var(--muted);font-size:15px;margin-top:-6px}
 .btn{min-height:50px;border-radius:14px;border:2px solid var(--line);font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;background:var(--card);box-shadow:0 3px 0 var(--line)}
@@ -159,7 +159,7 @@ background:repeating-linear-gradient(0deg,transparent 0 10px,#00000018 10px 12px
 .app{max-width:860px}
 header{height:72px}.chip{font-size:22px}.icon{width:52px;height:52px}
 .hero h1{font-size:76px}.duo{gap:44px}.duo .fighter{width:180px;height:210px}.mat{width:440px}
-.levels{gap:20px}.lvl{padding:20px;gap:14px}.lvl h2{font-size:50px}.lvl .beltpic{height:62px}.lvl .bname{font-size:18px}
+.levels{gap:20px}.lvl{padding:20px;gap:14px}.lvl h2{font-size:min(50px,20cqi)}.lvl .beltpic{height:62px}.lvl .bname{font-size:18px}
 .btn{min-height:62px;font-size:23px}.btn svg{width:24px;height:24px}.note,.best,.reset{font-size:17px}
 .hud{height:50px;gap:11px}.pip{width:30px;height:30px}.timer{height:22px}.score{font-size:36px}
 .board{width:min(100%,660px);height:150px;margin-top:14px}.eq{font-size:88px}
@@ -185,7 +185,7 @@ header{height:48px}.icon{width:44px;height:44px}.chip{font-size:17px}
 #home{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);column-gap:20px;align-items:center}
 #home .note,#home .reset{grid-column:1/-1;margin:6px 0 0}
 .hero h1{font-size:40px}.duo .fighter{width:96px;height:112px}.mat{width:240px}
-.lvl{padding:10px;gap:8px}.lvl h2{font-size:30px}.lvl .beltpic{height:38px}.btn{min-height:46px;font-size:17px}
+.lvl{padding:10px;gap:8px}.lvl h2{font-size:min(30px,20cqi)}.lvl .beltpic{height:38px}.btn{min-height:46px;font-size:17px}
 #play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"hud hud" "board ans" "arena ans" "arena hb";column-gap:20px;grid-template-rows:auto auto 1fr auto}
 .hud{grid-area:hud;height:30px}.pip{width:20px;height:20px}
 .board{grid-area:board;height:76px;margin-top:4px}.eq{font-size:46px}
@@ -218,24 +218,20 @@ header{height:48px}.icon{width:44px;height:44px}.chip{font-size:17px}
 .num.go{background:var(--red);color:#fff;font-size:17px}
 .answers.build .msg{min-height:22px;font-weight:800;color:var(--red);font-size:16px;text-align:center}
 .hint .balnote{font-weight:800;font-size:14px;text-align:center;max-width:260px;align-self:center}
-.lvl:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto);grid-auto-flow:column;column-gap:12px;align-items:center}
-.lvl:nth-child(3) .beltpic{height:34px}
 @media (min-width:700px){
 .board.story{min-height:150px;width:min(100%,720px)}.board.story .eq{font-size:30px}
 .storymode .arena{min-height:220px}.storymode .arena .fighter{width:140px;height:163px}
 .building .arena{min-height:180px}.building .arena .fighter{width:110px;height:128px}
 .slot,.opbtn{width:96px;height:96px;font-size:54px}.eqs{font-size:54px}.num{min-height:72px;font-size:34px}.num.go{font-size:24px}
 .answers.build .msg{font-size:22px}
-.levels{grid-template-columns:repeat(3,minmax(0,1fr))}.lvl:nth-child(3){grid-column:auto;display:flex}.lvl:nth-child(3) .beltpic{height:62px}
 }
 @media (orientation:landscape) and (max-height:520px){
 .board.story{min-height:0;padding:6px 10px}.board.story .eq{font-size:15px}
 .storymode .arena,.building .arena{min-height:110px}.storymode .arena .fighter,.building .arena .fighter{width:62px;height:72px}
 .slot,.opbtn{width:46px;height:46px;font-size:26px}.eqs{font-size:26px}.num{min-height:36px;font-size:18px}.num.go{font-size:13px}
-.levels{grid-template-columns:repeat(3,minmax(0,1fr))}.lvl:nth-child(3){grid-column:auto;display:flex}.lvl:nth-child(3) .beltpic{height:38px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:360px){.ans{font-size:36px;min-height:70px}.lvl h2{font-size:28px}}
+@media(max-width:360px){.ans{font-size:36px;min-height:70px}.lvl h2{font-size:min(28px,20cqi)}}
 </style>
 </head>
 <body>
@@ -285,12 +281,13 @@ const STORY_BELTS = BELTS.concat([
 const beltsFor = l => l === 3 ? STORY_BELTS : BELTS;
 const topFor = l => beltsFor(l).length - 1;
 const swatchBg = b => !b.s ? b.c : `linear-gradient(90deg,${b.c} 0 50%,${[0, 1, 2].slice(0, b.s).map(i => `#d62828 ${54 + i * 14}% ${62 + i * 14}%,${b.c} ${62 + i * 14}% ${68 + i * 14}%`).join(',')},${b.c} 0)`;
-const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}, 3:{label:'Mixed', max:20}};
+const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}, 3:{label:'Mixed', max:20}, 4:{label:'Add to 10', max:18}};
+const ALL = [1, 2, 3, 4];
 const TEST_LEN = 10, PASS = 8, SPAR_SECS = 60;
 
-let save = {belt:{1:0, 2:0, 3:0}, best:{1:0, 2:0, 3:0}, mute:false};
+let save = {belt:{1:0, 2:0, 3:0, 4:0}, best:{1:0, 2:0, 3:0, 4:0}, mute:false};
 try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.belt && s.best) save = Object.assign(save, s); } catch (e) {}
-for (const l of [1, 2, 3]) { save.belt[l] = save.belt[l] || 0; save.best[l] = save.best[l] || 0; }
+for (const l of ALL) { save.belt[l] = save.belt[l] || 0; save.best[l] = save.best[l] || 0; }
 /* v2 added purple between blue (4) and brown: anyone already at brown or higher keeps the same belt */
 if (!save.v) { for (const l of [1, 2, 3]) if (save.belt[l] >= 5) save.belt[l]++; save.v = 2; try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
@@ -458,6 +455,23 @@ function makeBalance(prev) {
   return q;
 }
 
+/* ---------- Level 4: "Add to 10"   8 + 6 = 10 + __ ----------
+   Every pair from 2 to 9 that makes 10 or more (36 of them), dealt like a shuffled deck so none repeats within a belt test */
+let deck = [];
+function makeTen(prev) {
+  if (!deck.length) {
+    for (let a = 2; a <= 9; a++) for (let b = 10 - a; b <= 9; b++) if (b >= 2) deck.push([a, b]);
+    shuffle(deck);
+    const top = deck[deck.length - 1];
+    if (prev && prev.a === top[0] && prev.b === top[1]) deck.reverse();
+  }
+  const [a, b] = deck.pop(), ans = a + b - 10;
+  /* likely slips: the smaller number itself, or the whole sum */
+  const set = new Set([ans]), slips = shuffle([Math.min(a, b), a + b]).slice(0, rnd(1, 2));
+  for (const d of [...slips, ...shuffle([ans + 1, ans - 1, ans + 2, ans - 2]), ans + 3, ans + 4]) { if (set.size >= 4) break; if (d >= 0) set.add(d); }
+  return {a, b, op: '+', ans, text: `${a} + ${b} = 10 + ?`, choices: shuffle([...set])};
+}
+
 /* state */
 const G = {run: 0, mode: 'belt', level: 1, i: 0, score: 0, results: [], p: null, missed: false, lock: false, timer: null, left: 0, hint: false};
 
@@ -476,11 +490,11 @@ function renderMute() { $('#muteBtn').innerHTML = SPEAKER(!save.mute); }
 function renderHome() {
   G.run++;
   stopTimer();
-  const best = [1, 2, 3].reduce((m, l) => save.belt[l] > save.belt[m] ? l : m, 1);
+  const best = ALL.reduce((m, l) => save.belt[l] > save.belt[m] ? l : m, 1);
   setBelt(beltsFor(best)[save.belt[best]]);
   $('#chip').textContent = '';
   $('#heroNinja').innerHTML = `<div class="duo">${fighter('hero')}${fighter('foe')}</div>`;
-  $('#levels').innerHTML = [1, 2, 3].map(l => {
+  $('#levels').innerHTML = ALL.map(l => {
     const b = beltsFor(l)[save.belt[l]];
     return `<div class="lvl">
       <h2>${LEVELS[l].label}</h2>
@@ -498,6 +512,7 @@ function renderHome() {
 }
 
 function start(mode, level) {
+  deck = [];
   G.run++;
   Object.assign(G, {mode, level, i: 0, score: 0, results: [], p: null, st: null, lock: false});
   const beltIdx = save.belt[level];
@@ -538,13 +553,13 @@ function nextQ() {
   hideHint();
   const board = $('#board');
   board.classList.remove('enter'); void board.offsetWidth; board.classList.add('enter');
-  const kind = G.level !== 3 ? 'eq' : pick(['eq', 'eq', 'bal', 'bal', 'story', 'story', 'story']);
+  const kind = G.level === 4 ? 'ten' : G.level !== 3 ? 'eq' : pick(['eq', 'eq', 'bal', 'bal', 'story', 'story', 'story']);
   G.kind = kind;
   board.classList.toggle('story', kind === 'story'); board.classList.remove('bal');
   $('#play').classList.toggle('storymode', kind === 'story');
   G.st = kind === 'story' ? G.st : null;
-  if (kind === 'bal') {
-    G.p = makeBalance(G.p);
+  if (kind === 'bal' || kind === 'ten') {
+    G.p = kind === 'ten' ? makeTen(G.p) : makeBalance(G.p);
     $('#play').classList.remove('building');
     $('#eq').textContent = G.p.text; board.classList.add('bal');
     $('#answers').className = 'answers';
@@ -667,11 +682,20 @@ function hintPlan({a, b, op}) {
   return {strips: [[...many('a', 10 - b), ...many('x', b)], ten(many('a', ones))],
     bond: splitBond(a, M, b, 'left', 10, ones, [`10 ${M} ${b} = ${10 - b}`, `${10 - b} + ${ones} = ?`])};
 }
+/* Add to 10: fill the ten strip first; what is left over is the answer, so it stays a "?" for him to count */
+function tenPlan({a, b}) {
+  if (a + b === 10) return {strips: [[...many('a', a), ...many('b', b)], many('', 10)], bond: classicBond(10, a, b), note: 'The ten is full. How many are left over?'};
+  const plan = hintPlan({a, b, op: '+'}), need = 10 - Math.max(a, b);
+  plan.bond = splitBond(a, '+', b, b > a ? 'left' : 'right', need, q('?'), [`${Math.max(a, b)} + ${need} = 10`, '10 + ?']);
+  plan.note = 'Fill the ten. How many are left over?';
+  return plan;
+}
 function showHint() {
-  const plan = hintPlan(G.kind === 'bal' ? {a: G.p.a, b: G.p.b, op: G.p.op} : G.p);
+  const plan = G.kind === 'ten' ? tenPlan(G.p) : hintPlan(G.kind === 'bal' ? {a: G.p.a, b: G.p.b, op: G.p.op} : G.p);
   const hint = $('#hint');
   hint.innerHTML = `<div class="strips">${plan.strips.map(stripHTML).join('')}</div>${plan.bond}` +
-    (G.kind === 'bal' ? `<div class="balnote">Solve the left side, then make the right side the same.</div>` : '');
+    (G.kind === 'bal' ? `<div class="balnote">Solve the left side, then make the right side the same.</div>` : '') +
+    (plan.note ? `<div class="balnote">${plan.note}</div>` : '');
   hint.hidden = false; $('#arena').classList.add('hinting'); G.hint = true;
 }
 function hideHint() { $('#hint').hidden = true; $('#arena').classList.remove('hinting'); G.hint = false; }
@@ -794,7 +818,7 @@ $('#hintBtn').addEventListener('click', () => { if (!G.lock) (G.hint ? hideHint(
 $('#muteBtn').addEventListener('click', () => { save.mute = !save.mute; persist(); renderMute(); });
 $('#resetBtn').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#resetBtn').textContent = 'Tap again to reset'; return; }
-  save.belt = {1: 0, 2: 0, 3: 0}; save.best = {1: 0, 2: 0, 3: 0}; persist(); renderHome();
+  save.belt = {1: 0, 2: 0, 3: 0, 4: 0}; save.best = {1: 0, 2: 0, 3: 0, 4: 0}; persist(); renderHome();
 });
 
 renderMute();
