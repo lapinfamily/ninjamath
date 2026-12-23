@@ -370,6 +370,17 @@ function parseSetup(text) {
 let cfg = parseSetup(location.hash);
 if (cfg) writeJSON(CFG_KEY, cfg); else cfg = readJSON(CFG_KEY);
 let kid = null;
+/* opened without the setup link (an old bookmark or home screen icon): take it from the homepage on this same site */
+async function findSetup() {
+  if (cfg) return;
+  try {
+    const page = new DOMParser().parseFromString(await (await fetch('/', {cache: 'no-store'})).text(), 'text/html');
+    const found = parseSetup(page.querySelector('[data-game="ninjamath"]').getAttribute('href'));
+    if (!found || cfg) return;
+    cfg = found; writeJSON(CFG_KEY, cfg);
+    if (!$('#home').hidden) renderHome();   /* never interrupt a game; the next visit to the home screen asks */
+  } catch (e) {}
+}
 
 /* belts: each kid has their own copy; without the report the original one is used */
 const saveKey = k => k ? `${KEY}.${k.toLowerCase()}` : KEY;
@@ -398,7 +409,7 @@ function track(add) {
 }
 /* a clock that runs only while a problem is on screen and someone is there: it stops 60 s after the last tap */
 const IDLE = 60000;
-let lastTap = 0, lastTick = Date.now(), sending = false;
+let lastTap = 0, lastTick = Date.now(), sending = 0;
 setInterval(() => {
   const now = Date.now(), dt = Math.min(now - lastTick, 2000);
   lastTick = now;
@@ -408,13 +419,15 @@ setInterval(() => { if (pending().length) sendLog(); }, 60000);
 
 /* resolves true once the sheet confirms; anything unconfirmed stays on the device and goes next time */
 async function sendLog(ping) {
-  if (!cfg || sending) return false;
+  /* a send that a sleeping tablet never finished must not block the next ones */
+  if (!cfg || Date.now() - sending < 30000) return false;
   const rows = pending().slice(0, 200);
   if (!rows.length && !ping) return true;
-  sending = true;
+  const mine = sending = Date.now(), stop = new AbortController();
+  setTimeout(() => stop.abort(), 25000);
   const sent = rows.map(r => [r, r.ms, r.n, r.ok]);
   try {
-    const res = await fetch(cfg.url, {method: 'POST', keepalive: true, headers: {'Content-Type': 'text/plain;charset=utf-8'},
+    const res = await fetch(cfg.url, {method: 'POST', keepalive: true, signal: stop.signal, headers: {'Content-Type': 'text/plain;charset=utf-8'},
       body: JSON.stringify({device: log.device, rows: rows.map(r => ({day: r.day, kid: r.kid, num: r.num, level: LEVELS[r.num] ? LEVELS[r.num].label : 'Level ' + r.num, sec: Math.round(r.ms / 1000), n: r.n, ok: r.ok}))})});
     if (!(await res.json()).ok) return false;
     for (const [r, ms, n, ok] of sent) if (r.ms === ms && r.n === n && r.ok === ok) delete r.dirty;
@@ -423,7 +436,7 @@ async function sendLog(ping) {
     log.sentAt = Date.now();
     writeJSON(LOG_KEY, log);
     return true;
-  } catch (e) { return false; } finally { sending = false; }
+  } catch (e) { return false; } finally { if (sending === mine) sending = 0; }
 }
 
 const fighter = kind => {
@@ -1136,13 +1149,17 @@ document.addEventListener('keydown', e => {
 let leftAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { leftAt = Date.now(); sendLog(); }
-  else if (cfg && kid && leftAt && Date.now() - leftAt > 600000) renderWho();
+  else if (leftAt && Date.now() - leftAt > 600000) {
+    if (navigator.onLine) location.reload();   /* also picks up a newer version of the game */
+    else if (cfg && kid) renderWho();
+  } else sendLog();
 });
 window.addEventListener('online', () => sendLog());
 window.addEventListener('hashchange', () => { if (parseSetup(location.hash)) location.reload(); });
 
 renderMute();
 renderHome();
+findSetup();
 }
 </script>
 </body>
