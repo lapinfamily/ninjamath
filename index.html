@@ -375,7 +375,7 @@ const ALL = [1, 2, 3, 4, 5];
 const ONLY = {aaron: [1, 2]};
 const levelsFor = k => (k && ONLY[k.toLowerCase()]) || ALL;
 const SPAR_SECS = 60;
-/* a Pairs puzzle is five sums, so its belt test is shorter */
+/* a Pairs puzzle is five to seven sums, so its belt test is shorter */
 const testLen = l => l === 5 ? 5 : 10, passFor = l => l === 5 ? 4 : 8;
 
 /* ---------- daily report ----------
@@ -702,23 +702,32 @@ function fadeFill(ok) {
 }
 
 /* ---------- Level 5: "Pairs" ----------
-   Ten hexagons in rows of 3, 4, 3. Pair up touching hexagons that add to the target until every one is used.
-   The target grows with the belt being worn; the last test before black reaches 20 */
-const PAIR_TARGETS = [[5, 7], [7, 9], [9, 10], [11, 12], [13, 15], [15, 17], [18, 20], [15, 20]];
+   Pair up touching hexagons that add to the target until every one is used.
+   By belt being worn: t = lowest and highest target, big = 14 hexagons instead of 10.
+   Every puzzle has traps (2, or 3 on the big board): pairs that add up but leave another number with no partner, so he has to look ahead */
+const PAIR_LEVELS = [
+  {t: [5, 7]}, {t: [7, 9]}, {t: [9, 10]}, {t: [11, 12], big: 1},
+  {t: [13, 15], big: 1}, {t: [15, 17], big: 1}, {t: [18, 20], big: 1}, {t: [15, 20], big: 1}
+];
 const HEX_R = 50, HEX_W = HEX_R * Math.sqrt(3);
-const HEXES = [3, 4, 3].flatMap((n, row) => Array.from({length: n}, (_, i) => ({x: HEX_W * (i + (n === 3 ? 1 : .5)), y: HEX_R * (1 + 1.5 * row)})));
-const TOUCH = HEXES.map(a => HEXES.map((b, j) => j).filter(j => { const d = Math.hypot(a.x - HEXES[j].x, a.y - HEXES[j].y); return d > 1 && d < HEX_W * 1.1; }));
-/* a random way to pair up all ten hexagons */
-function pairUp(open) {
+function hexBoard(rows) {
+  const wide = Math.max(...rows);
+  const cells = rows.flatMap((n, row) => Array.from({length: n}, (_, i) => ({x: HEX_W * (i + (n === wide ? .5 : 1)), y: HEX_R * (1 + 1.5 * row)})));
+  const touch = cells.map(a => cells.map((b, j) => j).filter(j => { const d = Math.hypot(a.x - cells[j].x, a.y - cells[j].y); return d > 1 && d < HEX_W * 1.1; }));
+  return {cells, touch, wide};
+}
+const SMALL_BOARD = hexBoard([3, 4, 3]), BIG_BOARD = hexBoard([5, 4, 5]);
+/* a random way to pair up all the hexagons */
+function pairUp(touch, open) {
   if (!open.length) return [];
   const a = open[0];
-  for (const b of shuffle(TOUCH[a].filter(j => open.includes(j)))) {
-    const rest = pairUp(open.filter(i => i !== a && i !== b));
+  for (const b of shuffle(touch[a].filter(j => open.includes(j)))) {
+    const rest = pairUp(touch, open.filter(i => i !== a && i !== b));
     if (rest) return [[a, b], ...rest];
   }
   return null;
 }
-const partners = (P, i, open) => TOUCH[i].filter(j => open.includes(j) && P.v[i] + P.v[j] === P.t);
+const partners = (P, i, open) => P.board.touch[i].filter(j => open.includes(j) && P.v[i] + P.v[j] === P.t);
 /* how many ways the open hexagons can be finished (stops counting at 2) */
 function waysToFinish(P, open) {
   if (!open.length) return 1;
@@ -728,31 +737,38 @@ function waysToFinish(P, open) {
 }
 const openCells = P => P.v.map((_, i) => i).filter(i => !P.links.some(k => k.includes(i)));
 function makePairs(level) {
-  const [lo, hi] = PAIR_TARGETS[save.belt[level]];
+  const L = PAIR_LEVELS[save.belt[level]], [lo, hi] = L.t, board = L.big ? BIG_BOARD : SMALL_BOARD, all = board.cells.map((_, i) => i);
   if (!deck.length) { for (let t = lo; t <= hi; t++) deck.push(t); shuffle(deck); }
-  const t = deck.pop();
-  let P;
-  /* built from a finished answer, so it can always be solved; prefer puzzles with only one answer */
-  for (let tries = 0; tries < 80; tries++) {
-    const small = shuffle(Array.from({length: Math.floor(t / 2) + 1}, (_, i) => i).filter(i => i || t <= 10 || Math.random() < .3));
-    const kinds = small.slice(0, rnd(4, 5));
-    while (kinds.length < 5) kinds.push(pick(kinds));
-    P = {t, v: [], links: [], sel: null, slips: 0};
-    pairUp(HEXES.map((_, i) => i)).forEach(([a, b], k) => { P.v[a] = kinds[k]; P.v[b] = t - kinds[k]; });
-    if (waysToFinish(P, openCells(P)) === 1) break;
+  const t = deck.pop(), half = Math.floor(t / 2);
+  const want = L.big ? 3 : 2;
+  let best, most = -1;
+  /* built from a finished answer, so it can always be solved; keep the first one with a single answer and enough traps */
+  for (let tries = 0; tries < 600 && most < want; tries++) {
+    /* few different sums, close together (7 + 11, 8 + 10): repeats make the traps, near misses make him add carefully */
+    const n = all.length / 2, kindCount = L.big ? rnd(4, 5) : rnd(3, 4), from = rnd(t > 10 ? 1 : 0, Math.max(0, half - kindCount - 1));
+    const kinds = shuffle(Array.from({length: half + 1}, (_, i) => i).filter(i => i >= from && i < from + kindCount + 2)).slice(0, kindCount);
+    /* no sum more than twice, and a double like 10 + 10 only once */
+    const again = shuffle(kinds.filter(i => i * 2 !== t)).slice(0, n - kinds.length);
+    if (kinds.length + again.length < n) continue;
+    kinds.push(...again);
+    const P = {t, board, v: [], links: [], sel: null, slips: 0};
+    pairUp(board.touch, all).forEach(([a, b], k) => { P.v[a] = kinds[k]; P.v[b] = t - kinds[k]; });
+    /* with a single answer, every other pair that adds up is a trap */
+    const traps = waysToFinish(P, all) === 1 ? all.reduce((sum, i) => sum + partners(P, i, all).length, 0) / 2 - n : 0;
+    if (traps > most) { best = P; most = traps; }
   }
-  return P;
+  return best;
 }
 const hexPts = (c, r) => [0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 3 * k - Math.PI / 2; return `${(c.x + r * Math.cos(a)).toFixed(1)},${(c.y + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
 function renderPairs(msg = '', bad = []) {
-  const P = G.p, f = document.activeElement, focus = f && f.dataset ? f.dataset.hex : undefined;
+  const P = G.p, {cells, wide} = P.board, f = document.activeElement, focus = f && f.dataset ? f.dataset.hex : undefined;
   const linked = i => P.links.find(k => k.includes(i));
-  const line = ([a, b], cls) => `<line class="${cls}" x1="${HEXES[a].x}" y1="${HEXES[a].y}" x2="${HEXES[b].x}" y2="${HEXES[b].y}"/>`;
-  $('#answers').innerHTML = `<svg class="hexes${P.links.length === 5 ? ' solved' : ''}" viewBox="-4 -4 ${(HEX_W * 4 + 8).toFixed(1)} ${HEX_R * 5 + 8}" role="group" aria-label="Target ${P.t}">
-    ${HEXES.map((c, i) => { const k = linked(i);
+  const line = ([a, b], cls) => `<line class="${cls}" x1="${cells[a].x}" y1="${cells[a].y}" x2="${cells[b].x}" y2="${cells[b].y}"/>`;
+  $('#answers').innerHTML = `<svg class="hexes${P.links.length === cells.length / 2 ? ' solved' : ''}" viewBox="-4 -4 ${(HEX_W * wide + 8).toFixed(1)} ${HEX_R * 5 + 8}" role="group" aria-label="Target ${P.t}">
+    ${cells.map((c, i) => { const k = linked(i);
       return `<polygon class="hex${P.sel === i ? ' sel' : ''}${bad.includes(i) ? ' bad' : ''}${P.tip === i ? ' tip' : ''}" data-hex="${i}" tabindex="0" role="button" aria-label="${P.v[i]}${k ? ', circled with ' + P.v[k[0] === i ? k[1] : k[0]] : ''}" aria-pressed="${P.sel === i || !!k}" points="${hexPts(c, HEX_R)}"/>`; }).join('')}
     ${P.links.map(k => `<g class="loop${P.undo === k ? ' undo' : ''}">${line(k, 'rim')}${line(k, 'in')}</g>`).join('')}
-    ${HEXES.map((c, i) => `<text class="${bad.includes(i) ? 'bad' : P.sel === i ? 'on' : ''}" x="${c.x}" y="${c.y}" dy=".35em">${P.v[i]}</text>`).join('')}
+    ${cells.map((c, i) => `<text class="${bad.includes(i) ? 'bad' : P.sel === i ? 'on' : ''}" x="${c.x}" y="${c.y}" dy=".35em">${P.v[i]}</text>`).join('')}
   </svg><div class="msg" role="status">${msg}</div>`;
   if (focus !== undefined) $(`[data-hex="${focus}"]`).focus({preventScroll: true});
 }
@@ -763,7 +779,7 @@ function tapHex(i) {
   if (k) { P.links = P.links.filter(x => x !== k); P.sel = null; hideHint(); pairScore(); renderPairs(); return; }
   if (s === null || s === i) { P.sel = s === i ? null : i; renderPairs(); return; }
   const sum = P.v[s] + P.v[i];
-  if (!TOUCH[s].includes(i)) { P.sel = i; renderPairs(sum === P.t ? 'Pairs have to touch!' : ''); return; }
+  if (!P.board.touch[s].includes(i)) { P.sel = i; renderPairs(sum === P.t ? 'Pairs have to touch!' : ''); return; }
   P.sel = null;
   if (sum !== P.t) {
     /* one slip is fine; a second one means this puzzle does not count toward the belt */
@@ -777,7 +793,7 @@ function tapHex(i) {
   }
   P.links.push([s, i]);
   hideHint(); pairScore();
-  if (P.links.length === 5) { renderPairs(); G.base += 5; onRight(); return; }
+  if (P.links.length === P.v.length / 2) { renderPairs(); G.base += P.links.length; onRight(); return; }
   tone(660, .12); strike('hero');
   const open = openCells(P);
   renderPairs(open.some(c => partners(P, c, open).length) ? '' : 'No pairs left. Tap a circle to undo it.');
