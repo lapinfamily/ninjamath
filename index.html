@@ -303,7 +303,7 @@ header{height:48px}.icon{width:44px;height:44px}.chip{font-size:17px}
     <div class="mat"></div>
   </div>
   <div class="levels" id="levels"></div>
-  <p class="note">8 of 10 right earns the next belt (4 of 5 in Pairs). Sparring is 60 seconds.</p>
+  <p class="note" id="homeNote"></p>
   <div class="foot"><button class="reset" id="resetBtn">Reset belts</button><button class="reset" data-go="grown">Grown-ups</button></div>
 </section>
 
@@ -347,13 +347,17 @@ const topFor = l => beltsFor(l).length - 1;
 const swatchBg = b => !b.s ? b.c : `linear-gradient(90deg,${b.c} 0 50%,${[0, 1, 2].slice(0, b.s).map(i => `#d62828 ${54 + i * 14}% ${62 + i * 14}%,${b.c} ${62 + i * 14}% ${68 + i * 14}%`).join(',')},${b.c} 0)`;
 const LEVELS = {1:{label:'1–10', max:10}, 2:{label:'1–20', max:20}, 3:{label:'Mixed', max:20}, 4:{label:'Add to 10', max:18}, 5:{label:'Pairs', max:20}};
 const ALL = [1, 2, 3, 4, 5];
+/* players who only see some levels (name in lower case); anyone not listed sees all of them.
+   Belts already earned on hidden levels stay saved and come back if the level does. */
+const ONLY = {aaron: [1, 2]};
+const levelsFor = k => (k && ONLY[k.toLowerCase()]) || ALL;
 const SPAR_SECS = 60;
 /* a Pairs puzzle is five sums, so its belt test is shorter */
 const testLen = l => l === 5 ? 5 : 10, passFor = l => l === 5 ? 4 : 8;
 
 /* ---------- daily report ----------
    Off until a grown-up opens the setup link (#report=<Apps Script URL>&kids=A,B) on this device.
-   The URL and the names stay in this browser, never in this public file. */
+   The URL stays in this browser, never in this public file. */
 const CFG_KEY = 'ninjaMath.report', LOG_KEY = 'ninjaMath.log', CLAIM_KEY = 'ninjaMath.claimed';
 const readJSON = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -780,7 +784,7 @@ function renderHome() {
   setBelt(beltsFor(best)[save.belt[best]]);
   $('#chip').innerHTML = kid ? `<button class="whochip" data-go="who">${esc(kid)}<small>switch</small></button>` : '';
   $('#heroNinja').innerHTML = `<div class="duo">${fighter('hero')}${fighter('foe')}</div>`;
-  $('#levels').innerHTML = ALL.map(l => {
+  $('#levels').innerHTML = levelsFor(kid).map(l => {
     const b = beltsFor(l)[save.belt[l]];
     return `<div class="lvl">
       <h2>${LEVELS[l].label}</h2>
@@ -793,6 +797,7 @@ function renderHome() {
       <div class="best">Best: ${save.best[l]}</div>
     </div>`;
   }).join('');
+  $('#homeNote').textContent = `8 of 10 right earns the next belt${levelsFor(kid).includes(5) ? ' (4 of 5 in Pairs)' : ''}. Sparring is 60 seconds.`;
   resetArmed = false; $('#resetBtn').textContent = 'Reset belts';
   show('home');
   sendLog();
