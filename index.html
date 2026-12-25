@@ -430,8 +430,8 @@ const pending = () => Object.values(log.rows).filter(r => r.dirty);
 function track(add) {
   if (!cfg || !kid) return;
   const day = today(), key = [day, kid, G.level].join('|');
-  const row = log.rows[key] = log.rows[key] || {day, kid, num: G.level, ms: 0, n: 0, ok: 0};
-  for (const f in add) row[f] += add[f];
+  const row = log.rows[key] = log.rows[key] || {day, kid, num: G.level, ms: 0, n: 0, ok: 0, h: 0};
+  for (const f in add) row[f] = (row[f] || 0) + add[f];
   row.dirty = 1;
   writeJSON(LOG_KEY, log);
 }
@@ -453,12 +453,12 @@ async function sendLog(ping) {
   if (!rows.length && !ping) return true;
   const mine = sending = Date.now(), stop = new AbortController();
   setTimeout(() => stop.abort(), 25000);
-  const sent = rows.map(r => [r, r.ms, r.n, r.ok]);
+  const sent = rows.map(r => [r, r.ms, r.n, r.ok, r.h]);
   try {
     const res = await fetch(cfg.url, {method: 'POST', keepalive: true, signal: stop.signal, headers: {'Content-Type': 'text/plain;charset=utf-8'},
-      body: JSON.stringify({device: log.device, rows: rows.map(r => ({day: r.day, kid: r.kid, num: r.num, level: LEVELS[r.num] ? LEVELS[r.num].label : 'Level ' + r.num, sec: Math.round(r.ms / 1000), n: r.n, ok: r.ok}))})});
+      body: JSON.stringify({device: log.device, rows: rows.map(r => ({day: r.day, kid: r.kid, num: r.num, level: LEVELS[r.num] ? LEVELS[r.num].label : 'Level ' + r.num, sec: Math.round(r.ms / 1000), n: r.n, ok: r.ok, h: r.h}))})});
     if (!(await res.json()).ok) return false;
-    for (const [r, ms, n, ok] of sent) if (r.ms === ms && r.n === n && r.ok === ok) delete r.dirty;
+    for (const [r, ms, n, ok, h] of sent) if (r.ms === ms && r.n === n && r.ok === ok && r.h === h) delete r.dirty;
     const old = Date.now() - 30 * 864e5;
     for (const k in log.rows) if (!log.rows[k].dirty && Date.parse(log.rows[k].day) < old) delete log.rows[k];
     log.sentAt = Date.now();
@@ -1211,7 +1211,12 @@ document.addEventListener('click', e => {
   }
 });
 $('#homeBtn').addEventListener('click', renderHome);
-$('#hintBtn').addEventListener('click', () => { if (!G.lock) (G.hint && !(G.kind === 'ten' && !G.fill.live) ? hideHint() : showHint()); });
+$('#hintBtn').addEventListener('click', () => {
+  if (G.lock) return;
+  if (G.hint && !(G.kind === 'ten' && !G.fill.live)) { hideHint(); return; }
+  track({h: 1});   /* only help he asked for: the picture Add to 10 shows by itself is not a hint */
+  showHint();
+});
 $('#muteBtn').addEventListener('click', () => { save.mute = !save.mute; persist(); renderMute(); });
 $('#resetBtn').addEventListener('click', () => {
   if (!resetArmed) { resetArmed = true; $('#resetBtn').textContent = 'Tap again to reset'; return; }
