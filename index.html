@@ -546,7 +546,8 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = a => a[rnd(0, a.length - 1)];
 const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = rnd(0, i); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
 
-function makeProblem(level, prev) {
+/* min: smallest whole allowed (the sum, or the number a subtraction starts from) */
+function makeProblem(level, prev, min = 0) {
   let p, tries = 0;
   do {
     const add = Math.random() < .5;
@@ -558,7 +559,7 @@ function makeProblem(level, prev) {
       else { const b = rnd(1, 10), c = rnd(1, 10); p = {a: b + c, b, op: '-'}; }
     }
     p.ans = p.op === '+' ? p.a + p.b : p.a - p.b;
-  } while (prev && p.a === prev.a && p.b === prev.b && p.op === prev.op && ++tries < 12);
+  } while (Math.max(p.a, p.ans) < min || (prev && p.a === prev.a && p.b === prev.b && p.op === prev.op && ++tries < 12));
   p.choices = makeChoices(p, LEVELS[level].max);
   return p;
 }
@@ -1055,7 +1056,7 @@ function nextQ() {
     if (G.st.build) { G.eq = [null, null, null, null]; G.sel = 0; G.pend = null; renderBuild(); }
     else { $('#answers').className = 'answers'; $('#answers').innerHTML = G.st.choices.map(v => `<button class="ans" data-v="${v}">${v}</button>`).join(''); }
   } else {
-    G.p = makeProblem(G.level === 3 ? 2 : G.level, G.p && G.p.choices && !G.p.text ? G.p : null);
+    G.p = makeProblem(G.level === 3 ? 2 : G.level, G.p && G.p.choices && !G.p.text ? G.p : null, G.level === 2 ? 10 : 0);   /* the 1–20 level stays at 10 to 20; Mixed does not */
     $('#play').classList.remove('building');
     $('#eq').textContent = `${G.p.a} ${G.p.op === '+' ? '+' : '−'} ${G.p.b} = ?`;
     $('#answers').className = 'answers';
