@@ -308,24 +308,28 @@ button.frame.nudge{animation:pulse .5s 2}
 .fill{--d:clamp(18px,calc((50vw - 130px)/10),26px);gap:0 4px}.fnum{font-size:24px}.frame{gap:3px;padding:4px}.fmsg{font-size:14px;min-height:36px;margin-top:4px}.board.bal .eq{font-size:clamp(28px,5vw,46px)}.board.long .eq{font-size:clamp(22px,3.4vw,30px)}
 }
 /* sum squares: each row and column adds up to the number beside it */
-.square{display:grid;grid-template-columns:44px repeat(2,72px);grid-template-rows:34px repeat(2,64px);justify-content:center;margin-right:44px}
+.square{display:grid;grid-template-columns:52px repeat(2,72px);grid-template-rows:44px repeat(2,64px);justify-content:center;margin-right:52px}
 .square .sum{display:grid;place-items:center;font-weight:800;font-size:30px;line-height:1;border-radius:10px}
 .square .sum.bad{color:var(--red);animation:shake .35s}
 .square .sum.tip{background:#ffd23f;color:#1b1b22}
 .cellbox{border:2px solid var(--edge);background:var(--card);font-weight:800;font-size:34px;line-height:1;padding:0;display:grid;place-items:center}
-.cellbox.given{background:light-dark(#ece7de,#33313a)}
-.cellbox.sel{outline:4px solid var(--red);outline-offset:-4px}
+.cellbox:not(.blank){background:light-dark(#ece7de,#33313a)}
+.square .sel{outline:4px solid var(--red);outline-offset:-4px}
 .cellbox.tip{background:light-dark(#fff0b3,#5a4d1c)}
-.square.good .cellbox:not(.given){background:var(--good);color:#fff}
+.square.good .blank{background:var(--good);color:#fff}
+.square .sum.blank{border:2px dashed var(--edge);background:var(--card);padding:0;margin:3px 7px 3px 0}
+.square .sum.blank:nth-child(-n+3){margin:0 12px 5px}
+.square .sum.blank.tip{background:#ffd23f}
 .squaremode .board.story{min-height:62px}
 .squaremode .hintbtn{margin-top:10px}
+@media (orientation:portrait) and (max-height:700px){.squaremode .arena{min-height:92px;padding-bottom:4px}.squaremode .arena .fighter{width:60px;height:70px}.squaremode .hint{padding:2px;gap:2px}}
 @media (min-width:700px){
-.square{grid-template-columns:64px repeat(2,116px);grid-template-rows:54px repeat(2,100px);margin-right:64px}
+.square{grid-template-columns:78px repeat(2,116px);grid-template-rows:66px repeat(2,100px);margin-right:78px}
 .square .sum{font-size:46px}.cellbox{font-size:54px}.squaremode .board.story{min-height:100px}
 }
 @media (orientation:landscape) and (max-height:520px){
-.square{grid-template-columns:36px repeat(2,56px);grid-template-rows:26px repeat(2,42px);margin-right:36px}
-.square .sum{font-size:22px}.cellbox{font-size:24px}.squaremode .board.story{min-height:44px}
+.square{grid-template-columns:46px repeat(2,56px);grid-template-rows:32px repeat(2,42px);margin-right:46px}
+.square .sum{font-size:22px}.cellbox{font-size:24px}.squaremode .board.story{min-height:44px}.squaremode .answers.build .msg{font-size:15px;min-height:20px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:360px){.ans{font-size:36px;min-height:70px}.lvl h2{font-size:min(28px,20cqi)}}
@@ -652,58 +656,79 @@ function makeBalance(prev) {
   return q;
 }
 
-/* ---------- "Sum squares" (Beast Academy 1B) ----------
-   A 2x2 square with one number given; each row and column adds up to the number beside it (up to 10).
-   One given number is always enough to work out the other three. Boxes: 0 1 / 2 3 */
-const SQ_LINES = [[0, 1], [2, 3], [0, 2], [1, 3]];   /* top row, bottom row, left column, right column */
+/* ---------- "Sum squares" (Beast Academy 1B Sum Grids) ----------
+   A 2x2 square; each row and column adds up to the number beside it (up to 10).
+   Half give every total and one number inside; half leave some totals blank too.
+   Places: boxes 0 1 / 2 3, then totals 4 = top row, 5 = bottom row, 6 = left column, 7 = right column */
+const SQ_LINES = [[0, 1, 4], [2, 3, 5], [0, 2, 6], [1, 3, 7]];
+const SQ_NAMES = ['top left box', 'top right box', 'bottom left box', 'bottom right box', 'top row total', 'bottom row total', 'left column total', 'right column total'];
+/* the places that can be worked out right now: the only blank left in a row or column */
+const sqSteps = vals => SQ_LINES.map(line => ({line, at: line.filter(i => vals[i] === null)})).filter(s => s.at.length === 1).map(s => ({line: s.line, at: s.at[0]}));
+function sqSolvable(v, open) {
+  const now = v.map((n, i) => open.includes(i) ? null : n);
+  for (let s; (s = sqSteps(now)[0]);) now[s.at] = v[s.at];
+  return !now.includes(null);
+}
 function makeSquare(prev) {
-  let v, sums;
+  let v, open;
   do {
     v = [0, 1, 2, 3].map(() => rnd(1, 8));
-    sums = SQ_LINES.map(([a, b]) => v[a] + v[b]);
-  } while (sums.some(t => t < 4 || t > 10) || v.every(n => n === v[0]) || (prev && prev.sums && prev.sums.join() === sums.join()));
-  const given = rnd(0, 3);
-  return {v, sums, given, in: v.map((n, i) => i === given ? n : null), sel: null, bad: [], tip: null};
+    for (const [a, b, t] of SQ_LINES) v[t] = v[a] + v[b];
+  } while (v.slice(4).some(t => t < 4 || t > 10) || v.slice(0, 4).every(n => n === v[0]) || (prev && prev.v && prev.v.join() === v.join()));
+  do {
+    /* blank boxes and blank totals */
+    const [boxes, totals] = Math.random() < .5 ? [3, 0] : pick([[2, 1], [2, 2], [3, 1]]);
+    open = [...shuffle([0, 1, 2, 3]).slice(0, boxes), ...shuffle([4, 5, 6, 7]).slice(0, totals)];
+  } while (!sqSolvable(v, open));
+  return {v, open, in: v.map((n, i) => open.includes(i) ? null : n), sel: null, pend: false, bad: [], tip: null};
 }
 function renderSquare(msg = '', good = false) {
   const P = G.p;
-  const sum = k => `<div class="sum${P.bad.includes(k) ? ' bad' : ''}${P.tip && P.tip.line === k ? ' tip' : ''}">${P.sums[k]}</div>`;
-  const box = i => i === P.given ? `<div class="cellbox given">${P.v[i]}</div>`
-    : `<button class="cellbox${P.sel === i ? ' sel' : ''}${P.tip && P.tip.box === i ? ' tip' : ''}" data-box="${i}" aria-label="${['top left', 'top right', 'bottom left', 'bottom right'][i]} box${P.in[i] === null ? ', empty' : ', ' + P.in[i]}" aria-pressed="${P.sel === i}">${P.in[i] === null ? '' : P.in[i]}</button>`;
+  const place = i => {
+    const cls = `${i < 4 ? 'cellbox' : 'sum'}${P.bad.includes(i) ? ' bad' : ''}${P.tip && P.tip.includes(i) ? ' tip' : ''}`;
+    return P.open.includes(i)
+      ? `<button class="${cls} blank${P.sel === i ? ' sel' : ''}" data-box="${i}" aria-label="${SQ_NAMES[i]}, ${P.in[i] === null ? 'empty' : P.in[i]}" aria-pressed="${P.sel === i}">${P.in[i] === null ? '' : P.in[i]}</button>`
+      : `<div class="${cls}">${P.v[i]}</div>`;
+  };
   $('#answers').className = 'answers build';
-  $('#answers').innerHTML = `<div class="square${good ? ' good' : ''}"><span></span>${sum(2)}${sum(3)}${sum(0)}${box(0)}${box(1)}${sum(1)}${box(2)}${box(3)}</div>
+  $('#answers').innerHTML = `<div class="square${good ? ' good' : ''}"><span></span>${[6, 7, 4, 0, 1, 5, 2, 3].map(place).join('')}</div>
     <div class="msg" id="eqMsg" role="status">${msg}</div>${PAD}`;
 }
 function tapSquare(t) {
   const P = G.p, bx = t.closest('[data-box]'), nb = t.closest('[data-num]'), erase = t.closest('#backEq');
-  if (bx) { P.sel = +bx.dataset.box; renderSquare(); return; }
+  if (bx) { P.sel = +bx.dataset.box; P.pend = false; renderSquare(); return; }
   if (nb || erase) {
     if (P.sel === null) { renderSquare('Tap an empty box first.'); return; }
-    P.in[P.sel] = erase ? null : +nb.dataset.num;
+    const n = erase ? null : +nb.dataset.num;
+    P.in[P.sel] = P.pend && n === 0 ? 10 : n;   /* "1" then "0" makes 10 */
+    P.pend = n === 1;
     P.bad = []; P.tip = null; hideHint(); renderSquare(); return;
   }
   if (!t.closest('#checkEq')) return;
   if (P.in.includes(null)) { renderSquare('Fill in every box.'); return; }
-  P.tip = null; P.sel = null;
-  P.bad = [0, 1, 2, 3].filter(k => P.in[SQ_LINES[k][0]] + P.in[SQ_LINES[k][1]] !== P.sums[k]);
+  P.tip = null; P.sel = null; P.pend = false;
+  P.bad = SQ_LINES.filter(([a, b, sum]) => P.in[a] + P.in[b] !== P.in[sum]).map(l => l[2]);
   if (!P.bad.length) { renderSquare('', true); onRight(); return; }
   if (G.mode === 'spar') { P.in = [...P.v]; P.bad = []; renderSquare('', true); onWrong('Here is the answer.'); return; }
   renderSquare(P.bad.length > 1 ? 'The red numbers do not add up yet.' : 'The red number does not add up yet.');
   onWrong();
 }
-/* hint: a box that is wrong, or else the next box that can be worked out from one row or column */
+/* hint: a box that is wrong, or else the next one that can be worked out from one row or column */
 function squareHint() {
   const P = G.p, wrong = P.in.findIndex((n, i) => n !== null && n !== P.v[i]);
-  P.bad = [];
+  P.bad = []; P.pend = false;
   if (wrong >= 0) {
-    P.tip = {box: wrong}; P.sel = wrong; renderSquare();
+    P.tip = [wrong]; P.sel = wrong; renderSquare();
     return '<div class="balnote">Look at the yellow box again. Try a different number.</div>';
   }
-  const steps = SQ_LINES.map(([a, b], line) => ({line, box: P.in[a] === null ? a : b, from: P.in[a] === null ? b : a})).filter(s => P.in[s.box] === null && P.in[s.from] !== null);
+  const steps = sqSteps(P.in);
   if (!steps.length) { P.tip = null; renderSquare(); return '<div class="balnote">Every box is right. Tap the red check.</div>'; }
-  const step = steps.find(s => s.box === P.sel) || steps[0], x = P.in[step.from], t = P.sums[step.line];
-  P.tip = step; P.sel = step.box; renderSquare();
-  return `<div class="strips">${stripHTML([...many('a', x), ...many('', t - x)])}</div><div class="balnote big">${x} + <span>?</span> = ${t}</div>`;
+  const {line: [a, b, sum], at} = steps.find(s => s.at === P.sel) || steps[0];
+  P.tip = [at, sum]; P.sel = at; renderSquare();
+  const x = P.v[at === a ? b : a], t = P.v[sum];
+  return at === sum
+    ? `<div class="strips">${stripHTML([...many('a', P.v[a]), ...many('b', P.v[b])])}</div><div class="balnote big">${P.v[a]} + ${P.v[b]} = <span>?</span></div>`
+    : `<div class="strips">${stripHTML([...many('a', x), ...many('', t - x)])}</div><div class="balnote big">${x} + <span>?</span> = ${t}</div>`;
 }
 
 /* ---------- Level 4: "Add to 10"   8 + 6 = 10 + __ ----------
@@ -1090,7 +1115,7 @@ function onRight() {
       else { attack(); setTimeout(() => { if (G.run === run) nextQ(); }, 1350); }
     } else {
       attack();
-      if (G.level !== 5) G.score += G.kind === 'square' ? 3 : 1;   /* a square is three sums; Pairs already counted each circle */
+      if (G.level !== 5) G.score += G.kind === 'square' ? G.p.open.length : 1;   /* a square is three or four sums; Pairs already counted each circle */
       renderHud();
       setTimeout(() => { if (G.timer) nextQ(); }, 650);
     }
