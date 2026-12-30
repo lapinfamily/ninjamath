@@ -674,7 +674,7 @@ function makeSquare(prev) {
   do {
     v = [0, 1, 2, 3].map(() => rnd(1, 8));
     for (const [a, b, t] of SQ_LINES) v[t] = v[a] + v[b];
-  } while (v.slice(4).some(t => t < 4 || t > 10) || v.slice(0, 4).every(n => n === v[0]) || (prev && prev.v && prev.v.join() === v.join()));
+  } while (v.slice(4).some(t => t < 4 || t > 10) || v.slice(0, 4).every(n => n === v[0]) || (prev && prev.in && prev.v.join() === v.join()));
   do {
     /* blank boxes and blank totals */
     const [boxes, totals] = Math.random() < .5 ? [3, 0] : pick([[2, 1], [2, 2], [3, 1]]);
