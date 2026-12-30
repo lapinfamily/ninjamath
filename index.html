@@ -550,8 +550,13 @@ const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = a => a[rnd(0, a.length - 1)];
 const shuffle = arr => { for (let i = arr.length - 1; i > 0; i--) { const j = rnd(0, i); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; };
 
-/* min: smallest whole allowed (the sum, or the number a subtraction starts from) */
-function makeProblem(level, prev, min = 0) {
+/* two-digit plus one-digit, sum up to 20: 11 + 1 ... 19 + 1, each pair equally likely */
+const TEENS = [];
+for (let a = 11; a <= 19; a++) for (let b = 1; b <= Math.min(9, 20 - a); b++) TEENS.push([a, b]);
+const TEEN_SHARE = .75;   /* how many of the 1–20 level's additions are that kind; the rest are like 8 + 5 */
+
+/* focus: the 1–20 level's own mix. Wholes (the sum, or the number a subtraction starts from) are 10 to 20, and most additions come from TEENS */
+function makeProblem(level, prev, focus = false) {
   let p, tries = 0;
   do {
     const add = Math.random() < .5;
@@ -559,11 +564,15 @@ function makeProblem(level, prev, min = 0) {
       if (add) { const a = rnd(1, 9); p = {a, b: rnd(1, 10 - a), op: '+'}; }
       else { const a = rnd(2, 10); p = {a, b: rnd(1, a), op: '-'}; }
     } else {
-      if (add) p = {a: rnd(1, 10), b: rnd(1, 10), op: '+'};
-      else { const b = rnd(1, 10), c = rnd(1, 10); p = {a: b + c, b, op: '-'}; }
+      if (add && focus && Math.random() < TEEN_SHARE) { const [a, b] = pick(TEENS); p = {a, b, op: '+'}; }
+      else {
+        let x, y;
+        do { x = rnd(1, 10); y = rnd(1, 10); } while (focus && x + y < 10);
+        p = add ? {a: x, b: y, op: '+'} : {a: x + y, b: x, op: '-'};
+      }
     }
     p.ans = p.op === '+' ? p.a + p.b : p.a - p.b;
-  } while (Math.max(p.a, p.ans) < min || (prev && p.a === prev.a && p.b === prev.b && p.op === prev.op && ++tries < 12));
+  } while (prev && p.a === prev.a && p.b === prev.b && p.op === prev.op && ++tries < 12);
   p.choices = makeChoices(p, LEVELS[level].max);
   return p;
 }
@@ -1081,7 +1090,7 @@ function nextQ() {
     if (G.st.build) { G.eq = [null, null, null, null]; G.sel = 0; G.pend = null; renderBuild(); }
     else { $('#answers').className = 'answers'; $('#answers').innerHTML = G.st.choices.map(v => `<button class="ans" data-v="${v}">${v}</button>`).join(''); }
   } else {
-    G.p = makeProblem(G.level === 3 ? 2 : G.level, G.p && G.p.choices && !G.p.text ? G.p : null, G.level === 2 ? 10 : 0);   /* the 1–20 level stays at 10 to 20; Mixed does not */
+    G.p = makeProblem(G.level === 3 ? 2 : G.level, G.p && G.p.choices && !G.p.text ? G.p : null, G.level === 2);   /* Mixed borrows level 2's problems without its focus */
     $('#play').classList.remove('building');
     $('#eq').textContent = `${G.p.a} ${G.p.op === '+' ? '+' : '−'} ${G.p.b} = ?`;
     $('#answers').className = 'answers';
@@ -1189,6 +1198,9 @@ function hintPlan({a, b, op}) {
     if (a + b <= 10) return {strips: [ten([...many('a', a), ...many('b', b)])], bond: classicBond('?', a, b)};
     const big = a >= b ? 'a' : 'b', small = a >= b ? 'b' : 'a', L = Math.max(a, b), S = Math.min(a, b);
     if (L === 10) return {strips: [many(big, 10), ten(many(small, S))], bond: classicBond('?', a, b)};
+    if (L > 10) { const ones = L - 10;   /* 13 + 5: keep the ten, add the ones */
+      return {strips: [many(big, 10), ten([...many(big, ones), ...many(small, S)])],
+        bond: splitBond(a, '+', b, big === 'a' ? 'left' : 'right', 10, ones, [`${ones} + ${S} = ${ones + S}`, `10 + ${ones + S} = ?`])}; }
     const need = 10 - L, rest = S - need;
     return {strips: [[...many(big, L), ...many(small, need)], ten(many(small, rest))],
       bond: splitBond(a, '+', b, small === 'a' ? 'left' : 'right', need, rest, [`${L} + ${need} = 10`, `10 + ${rest} = ?`])};
